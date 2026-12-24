@@ -26,11 +26,12 @@ Leave the cat alone for a few seconds and it sits, washes, stretches and goes to
 
 ## The basin
 
-Paths lead from the round courtyard to a pond with stepping dishes and a blossom tree, a stepped rock to climb, a broken bridge with gaps to leap, and the ribs of a giant pot to run through. Anything flat can be stood on. Pots can be smashed, and come back when you have gone. Golems cannot climb.
+Paths lead from the round courtyard to a pond with stepping dishes and a blossom tree, a stepped rock to climb, a broken bridge with gaps to leap, and the ribs of a giant pot to run through. Anything flat can be stood on. Pots can be smashed, and come back when you have gone. Reeds can be mown, and grow back. Golems cannot climb.
 
 ## Rules of the fight
 
 - **Weight:** every blow coils, holds, lets go, carries through and recovers. Slashes land 0.42 s after the click, air slashes 0.25 s, heavies about 0.65 s.
+- **The sword:** its tip rests on the ground and drags when you walk, and lifts when you run or swing. This is only for show and never slows an attack.
 - **String:** all five slashes share one timing, reach and arc. The fifth hits twice as hard and takes longest to recover from.
 - **Heavies** (R with a direction): left whirl (A), right whirl (D), pounce (W), backflip (S), front-flip slam (none). In the air, R dives.
 - **Parry:** a golem's eyes flash white just before a blow lands. Parry within 0.2 s and your next slash hits double. Hasty presses shrink the window to 0.13 s, 0.07 s, then nothing; half a second's calm or a clean parry restores it.
@@ -45,6 +46,7 @@ Paths lead from the round courtyard to a pond with stepping dishes and a blossom
 - `RULES`, `STRING` and `MOVES` in `src/hero.js`: defence timings, the five-slash string, the heavies.
 - `Golem.update` in `src/golem.js`: attacks and wind-ups.
 - `Hero.draw` and `Hero.rest` in `src/hero.js`: gaits, turning, tail, and what the cat does when left alone.
+- `Hero.hang` in `src/hero.js`: how the greatsword droops and drags. `scar` and `groove` in `src/fx.js`: the marks it leaves.
 - `src/skin.js`: the single smooth skin drawn over the body, legs and tail.
 - `src/land.js`: the ground, what can be stood on, and collisions. `src/places.js`: the landmarks, pots, banners and birds.
 - `C` in `src/util.js`: colours. The outline shader is in `src/main.js`.

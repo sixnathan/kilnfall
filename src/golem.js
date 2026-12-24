@@ -92,7 +92,7 @@ export class Golem {
     const at = st === 'slam' ? .85 / q : .65 / q, glint = (st === 'slam' || st === 'sweep') && t > at - .24 && t < at + .02; this.glowS = damp(this.glowS || 1, glint ? 2.1 : 1, 30, dt); this.eyes.forEach(e => e.scale.setScalar(this.glowS));
     this.glow.color.set(st === 'asleep' ? C.ink : glint ? 0xffffff : st === 'rush' && t < 1.25 ? C.glaze : st === 'stagger' ? C.clayDark : C.ember);
     this.lean = damp(this.lean, lean, 9, dt); this.tw = damp(this.tw || 0, twist, snap, dt);
-    this.g.position.copy(this.pos); const edge = st === 'dead' || st === 'stagger' ? 0 : clamp((this.post / this.postMax - .55) / .45); this.g.position.x += Math.sin(this.phase + performance.now() * .07) * .05 * edge; this.g.rotation.y = this.face; const y = lerp(-.15, .72, u) + Math.abs(Math.sin(ph)) * .1 * w;
+    this.g.position.copy(this.pos); const edge = st === 'dead' || st === 'stagger' ? 0 : clamp((this.post / this.postMax - .55) / .45); this.g.position.x += Math.sin(this.phase + performance.now() * .07) * .05 * edge + Math.sin(performance.now() * .11) * .09 * this.flash; /* and it judders while a blow bites */ this.g.rotation.y = this.face; const y = lerp(-.15, .72, u) + Math.abs(Math.sin(ph)) * .1 * w;
     this.reel = damp(this.reel || 0, 0, 5, dt); this.body.position.y = y - this.reel * .22; this.body.position.z = -this.reel * .3; this.body.rotation.set(this.lean, this.tw, Math.sin(ph) * .06 * w); this.head.rotation.x = lerp(.6, -this.lean * .5, u); this.head.position.y = lerp(1.55, 1.8, u);
     this.arms.forEach((a, i) => {
       a.H.lerp(H[i], 1 - Math.exp(-snap * dt)); a.S.set(a.k * 1.0, 1.4, 0).applyEuler(this.body.rotation); a.S.y += y; a.sh.position.copy(a.S);

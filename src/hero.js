@@ -64,12 +64,12 @@ function curve(keys) {
 }
 /** A black coat shows its shape by the light that slides along its edges, so it gets a sheen. */
 const BLACK = 0x262334;
-function sleek(m) { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat rim=1.-max(dot(normal,normalize(vViewPosition)),0.);totalEmissiveRadiance+=vec3(.2,.17,.3)*step(.62,rim)*(.45+.55*normal.y);'); }; return m; }
+function sleek(m) { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat rim=1.-max(dot(normal,normalize(vViewPosition)),0.);totalEmissiveRadiance+=vec3(.11,.095,.17)*(step(.6,rim)+step(.8,rim))*smoothstep(.2,.7,normal.y);'); }; return m; }
 const Y = V(0, 1, 0), HIP = .61, LEG = .36, wrap = p => { for (let i = 0; i < 3; i++) p[i] = angDiff(0, p[i]); };
 
 export class Hero {
   constructor(scene) {
-    Object.assign(this, { pos: V(), vel: V(), face: 0, pose: [...P.idle], pv: Array(12).fill(0), phase: 0, runW: 0, yaw: { x: 0, v: 0 }, go: { x: 0, v: 0 }, lean: { x: 0, v: 0 }, nod: { x: 0, v: 0 }, still: 0, wash: 0, doze: 0, slope: 0, gallop: false, q: 0, surge: 0, lv: 0, bank: 0, lag: 0, sq: 0, sqv: 0, clock: 0, blink: 2, look: 0, lk: 0, max: 6, postMax: 10, fluff: 1, curl: .3, rise: .3, air: 0 });
+    Object.assign(this, { pos: V(), vel: V(), face: 0, pose: [...P.idle], pv: Array(12).fill(0), phase: 0, runW: 0, yaw: { x: 0, v: 0 }, go: { x: 0, v: 0 }, lean: { x: 0, v: 0 }, nod: { x: 0, v: 0 }, still: 0, wash: 0, doze: 0, slope: 0, gallop: false, q: 0, surge: 0, lv: 0, bank: 0, lag: 0, sq: 0, sqv: 0, clock: 0, blink: 2, look: 0, lk: 0, heft: 1, dip: 0, dipv: 0, max: 6, postMax: 10, fluff: 1, curl: .3, rise: .3, air: 0 });
     const fur = sleek(mat(BLACK)), gold = mat(C.scarf), g = (p, x = 0, y = 0, z = 0) => { const o = new T.Group(); o.rotation.order = 'YXZ'; o.position.set(x, y, z); p.add(o); return o; };
     this.root = new T.Group(); scene.add(this.root); const b = this.body = g(this.root);
     this.chest = g(b); this.rump = g(b);
@@ -102,6 +102,16 @@ export class Hero {
     this.body.position.set(0, HIP - p[4] + p[3] + bob, p[9]); this.body.rotation.set(-p[1] + flip, p[0], p[2]);
     this.chest.rotation.set(flex, p[5] * .5, 0); this.rump.rotation.set(-flex, -p[5] * .5, 0); this.head.rotation.set(-p[7] - flex * .8, p[6], p[8]);
     const s = p[11] * 1.15; this.sword.quaternion.setFromUnitVectors(Y, V(-Math.cos(s), 0, -Math.sin(s)));
+  }
+  /** The greatsword is heavy. Unless it is being swung or carried at a run its tip sinks to the ground, lands with a thump and drags. */
+  hang(dt) {
+    const st = this.state, rest = this.flick <= 0 && this.y < .05 && (st === 'broke' || st === 'hurt' || st === 'dead' || (st === 'move' && !this.gallop)); this.touch = false; this.thump = 0;
+    const was = this.heft; this.heft = damp(was, rest ? 1 : 0, rest ? 9 : 30, dt); if (this.heft < .004) { this.heft = 0; return; }
+    const w = this.sword; w.updateWorldMatrix(true, false); const e = w.matrixWorld.elements, d = V(e[4], e[5], e[6]).normalize(), el = Math.asin(clamp(d.y, -1, 1)); if (was < .02) { this.dip = el; this.dipv = 0; }
+    const a = Math.atan2(d.x, d.z) - clamp(this.yaw.v * .09, -.5, .5) * this.heft, tx = e[12] + Math.sin(a) * 1.8, tz = e[14] + Math.cos(a) * 1.8, f = footing(tx, tz, this.pos.y), low = Math.asin(clamp((f + .05 - e[13]) / 2, -.8, .5));
+    this.dipv -= 24 * dt; this.dip += this.dipv * dt; if (this.dip <= low) { if (this.dipv < -2.2) { this.thump = -this.dipv; this.dipv *= -.22; } else { this.dipv = 0; this.touch = rest; } this.dip = low; }
+    const t = lerp(el, this.dip, this.heft), to = V(Math.sin(a) * Math.cos(t), Math.sin(t), Math.cos(a) * Math.cos(t)), hq = this.head.getWorldQuaternion(new T.Quaternion()), turn = new T.Quaternion().setFromUnitVectors(d, to);
+    w.quaternion.premultiply(hq).premultiply(turn).premultiply(hq.invert()); this.tip = V(e[12], e[13], e[14]).addScaledVector(to, 2); this.tip.y = f;
   }
   start(id, target, yaw, g) {
     let m; if (id === 'string') { if (this.stepT <= 0) this.step = 0; m = STRING[this.step]; this.beat = this.step + 1; this.step = (this.step + 1) % STRING.length; this.stepT = m.cancel + .5; } else { m = MOVES[id] || AIR[id]; this.step = 0; this.beat = 0; }
@@ -161,7 +171,7 @@ export class Hero {
       for (let i = 1; i <= 5; i++) { // sample between frames, so a fast edge never skips past a body
         const t = prev + dt * i / 5; if (t < M.live[0] - .06 || t > M.live[1] + .1) continue; this.rig(this.poseAt(t)); this.sword.updateWorldMatrix(true, false); const base = V(0, .3, 0).applyMatrix4(this.sword.matrixWorld), tip = V(0, 2, 0).applyMatrix4(this.sword.matrixWorld);
         g.trail(base, tip, this.boost > 1 ? 2 : 1); if (!M.light && t >= M.live[0] && t <= M.live[1]) g.cut(base, tip, M, this); }
-      if (M.light && this.t >= M.live[0] && prev <= M.live[1]) { g.arc(M, this); if (!this.landed) { this.landed = true; if (M.thud) g.dust(this.pos, 7); if (M.thud) g.thud(this.pos); } }
+      if (M.light && this.t >= M.live[0] && prev <= M.live[1]) { g.arc(M, this); if (!this.landed) { this.landed = true; if (M.thud) g.dust(this.pos, 7); if (M.thud) { g.thud(this.pos); g.scar(this, 1.1, 1.5); } } }
       if (M.hop && !this.landed && this.t >= M.land) { this.landed = true; g.land(this, M); }
       const np = this.poseAt(this.t); if (dt > 1e-3) this.pv = np.map((v, i) => clamp((v - this.pose[i]) / dt, -20, 20)); this.pose = np; if (this.t > M.dur || (this.t > M.cancel + .06 && moving && !this.buffer)) this.state = 'move';
     } else if (this.state === 'roll') { const k = clamp(this.t / RULES.dodge), s = 10.5 * (1 - k * .6) * (this.back ? -.85 : 1); this.vel.set(Math.sin(this.face) * s, 0, Math.cos(this.face) * s); flip = smooth(k) * TAU * (this.back ? -1 : 1); goal = P.tuck; if (k >= 1) this.state = 'move'; }
@@ -181,6 +191,7 @@ export class Hero {
     if (hop) this.pos.y = damp(this.pos.y, f, 12, dt); else if (this.y > 0) { if (alt < f) this.mantle += f - alt; this.pos.y = f; this.y = Math.max(alt - f, .001); } else if (f < this.pos.y - .4) { this.y = this.pos.y - f; this.pos.y = f; this.vy = 0; } else this.pos.y = damp(this.pos.y, f, 22, dt);
     const near = this.state === 'move' && !inp.sprint && g.nearest(8); this.look = near ? clamp(angDiff(this.face, Math.atan2(near.pos.x - this.pos.x, near.pos.z - this.pos.z)), -1, 1) : 0;
     this.draw(Math.max(dt, 1e-4), flip, turn, inp.sprint && moving); if (this.footfall) { g.sound('pad'); g.dust(this.pos, 1); }
+    if (this.thump) { g.sound('set'); g.dust(this.tip, 2); } if (this.touch && Math.hypot(this.vel.x, this.vel.z) > .8) g.groove(this.tip);
   }
   /** Left alone a cat sits, washes, gets up to stretch, and in the end curls up. */
   rest() {
@@ -200,7 +211,7 @@ export class Hero {
     this.washW = damp(this.washW || 0, this.wash, 5, dt); this.dozeW = damp(this.dozeW || 0, this.doze, 2, dt); if (this.washW > .01) { p[7] += this.washW * (-.35 + Math.sin(c * 7) * .16); p[6] += this.washW * .4; } p[4] += this.dozeW * br * .012;
     if (st === 'dead') p[2] = 1.45 * clamp(this.t * 4), p[4] = .34 * clamp(this.t * 4);
     this.sqv += (-this.sq * 260 - this.sqv * 17) * dt; this.sq = clamp(this.sq + this.sqv * dt, -.28, .28); this.root.scale.set(1 - this.sq * .5, 1 + this.sq, 1 - this.sq * .5);
-    this.rig(p, bob, flex, flip); this.body.visible = !(this.hurtT > 0 && this.inv > 0 && st !== 'roll' && Math.floor(this.inv * 16) % 2);
+    this.rig(p, bob, flex, flip); this.hang(dt); this.body.visible = !(this.hurtT > 0 && this.inv > 0 && st !== 'roll' && Math.floor(this.inv * 16) % 2);
     for (const o of [this.body, this.chest, this.rump]) o.updateMatrix(); const cm = this.chest.matrix, rm = this.rump.matrix, inv = this.body.matrix.clone().invert();
     const R1 = (y, z) => V(0, y, z).applyMatrix4(rm), C1 = (y, z) => V(0, y, z).applyMatrix4(cm), waist = R1(0, -.02).add(C1(0, .02)).multiplyScalar(.5); waist.y += flex * .3 - .012 + br * .006;
     this.trunk.lay([R1(.05, -.53), R1(.03, -.46), R1(0, -.27), waist, C1(-.01, .2), C1(.08, .37), C1(.21, .43), C1(.3, .47)], [.01, .1, .15, .118 + br * .005, .168, .135, .095, .07], [.01, .115, .175, .13, .205, .165, .105, .075], Y);

@@ -59,10 +59,14 @@ export function build(scene) {
     reeds.setColorAt(i, c.set([0xffffff, 0xbdf5d8, 0xffd9a0][i % 7 ? i % 2 : 2]));
   }
   reeds.frustumCulled = false; scene.add(reeds);
+  // reeds can be mown; the stubs grow back
+  const M = reeds.instanceMatrix, full = Float32Array.from(M.array), stub = new Map(), tall = (i, k) => { for (const j of [4, 5, 6]) M.array[i * 16 + j] = full[i * 16 + j] * k; M.needsUpdate = true; };
+  const mow = (now, near, test) => { const cut = []; for (let i = 0; i < N; i++) { const j = i * 16; if (!full[j + 5] || stub.has(i)) continue; const x = full[j + 12], z = full[j + 14]; if (Math.abs(x - near.x) > 6 || Math.abs(z - near.z) > 6 || !test(x, z)) continue; stub.set(i, now); tall(i, .22); cut.push(V(x, full[j + 13] + .4, z)); } return cut; };
+  const grow = now => { for (const [i, t] of stub) { const k = clamp((now - t - 12) / 6); if (k > 0) tall(i, .22 + .78 * smooth(k)); if (k === 1) stub.delete(i); } };
   for (let i = 0; i < 14; i++) { // shards of old pots, half buried
     const a = rnd(6.28), r = rnd(11, 43), x = Math.cos(a) * r, z = Math.sin(a) * r; if (taken(x, z, 1)) continue;
     const m = mesh(new T.CylinderGeometry(rnd(.4, .8), rnd(.3, .5), rnd(.5, 1.1), 7, 1, true, 0, rnd(2, 5)), i % 4 ? brick : pale, x, height(x, z) + .1, z, scene);
     m.material.side = T.DoubleSide; m.rotation.set(rnd(-.6, .6), rnd(6), rnd(-.6, .6));
   }
-  return { sky, sun, home, alive, pots };
+  return { sky, sun, home, alive: t => { alive(t); grow(t); }, pots, mow };
 }
