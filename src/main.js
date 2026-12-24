@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { V, C, clamp, damp, spring, angDiff, rnd } from './util.js';
+import { V, C, seen, leafGap, clamp, damp, spring, angDiff, rnd } from './util.js';
 import { build, uniforms } from './world.js';
 import { height, floor, solids, sight, wet, wide, POND } from './land.js';
 import { Hero } from './hero.js';
@@ -121,7 +121,7 @@ function tick(real) {
   if (focus && (focus.state === 'dead' || focus.pos.distanceTo(hero.pos) > 18)) focus = null;
   // the faster the cat runs, the further back and lower the camera hangs
   const tg = G.nearest(7), pull = spring(near, tg ? .2 : 0, 3, real), foc = hero.pos.clone(), sp = Math.hypot(hero.vel.x, hero.vel.z); if (tg) foc.lerp(tg.pos, pull); else near.x = near.v = 0; foc.x += hero.vel.x * .15; foc.z += hero.vel.z * .15; foc.y = hero.pos.y + .85 + Math.min(hero.y, 2) * .6 + Math.max(hero.y - 2, 0); if (hero.state === 'climb' && looked < 0) yaw += angDiff(yaw, hero.face) * (1 - Math.exp(-2.5 * real)); sprintCam = spring(far, clamp((sp - 6) / 4) * (hero.state === 'move' ? 1 : .5), 2.4, real);
-  ['x', 'y', 'z'].forEach(a => camT[a] = spring(eye[a], foc[a], a === 'y' ? 7 : 11, real)); const D = (big = damp(big, tg?.boss ? 9 : 6, 2, real)) + sprintCam * 2.2, py = Math.max(.02, pitch - sprintCam * .1), cp = V(camT.x - Math.sin(yaw) * Math.cos(py) * D, camT.y + Math.sin(py) * D, camT.z - Math.cos(yaw) * Math.cos(py) * D); cp.y = Math.max(cp.y, height(cp.x, cp.z) + .5); // with a wall behind the cat the camera first looks for a clear view from higher up, and only then comes closer
+  ['x', 'y', 'z'].forEach(a => camT[a] = spring(eye[a], foc[a], a === 'y' ? 7 : 11, real)); const D = (big = damp(big, tg?.boss ? 9 : 6, 2, real)) + sprintCam * 2.2 + clamp((1 - cam.aspect) * 4, 0, 2), py = Math.max(.02, pitch - sprintCam * .1), cp = V(camT.x - Math.sin(yaw) * Math.cos(py) * D, camT.y + Math.sin(py) * D, camT.z - Math.cos(yaw) * Math.cos(py) * D); cp.y = Math.max(cp.y, height(cp.x, cp.z) + .5); // with a wall behind the cat the camera first looks for a clear view from higher up, and only then comes closer
   let see = sight(camT, cp), climb = 0; const over = a => { const q = Math.min(1.25, py + a); return V(camT.x - Math.sin(yaw) * Math.cos(q) * D, camT.y + Math.sin(q) * D, camT.z - Math.cos(yaw) * Math.cos(q) * D); };
   for (let a = .2; see < .75 && a < 1.2 - py; a += .2) { const s = sight(camT, over(a)); if (s > see + .08) { see = s; climb = a; } }
   loft = damp(loft, climb, climb > loft ? 7 : 2.5, real); if (loft > .01) { cp.copy(over(loft)); cp.y = Math.max(cp.y, height(cp.x, cp.z) + .5); see = sight(camT, cp); } see = Math.max(see, .3);
@@ -131,7 +131,7 @@ function tick(real) {
   shake = damp(shake, 0, 8, real); for (const a of 'xyz') spring(kick[a], 0, 11, real); cam.position.copy(camP).add(V(Math.cos(yaw) * -kick.x.x + Math.sin(yaw) * kick.z.x, kick.y.x, Math.sin(yaw) * kick.x.x + Math.cos(yaw) * kick.z.x)).add(V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(shake * .22)); cam.lookAt(camT); cam.rotateZ(tilt - kick.x.x * .1);
   world.sky.position.copy(cam.position); world.sun.target.position.copy(hero.pos); world.sun.position.copy(hero.pos).add(V(-22, 24, 20)); hurtFx = damp(hurtFx, 0, 4, real); post.uniforms.hurt.value = hurtFx * .7;
 }
-function draw() { R.setRenderTarget(rt); R.render(scene, cam); R.setRenderTarget(null); R.render(quadS, quadC); }
+function draw() { cam.updateMatrixWorld(); seen.value.copy(hero.pos); leafGap.value = hero.deck && hero.y < .4 ? 1.8 : -.6; seen.value.y += hero.y + .7; seen.value.applyMatrix4(cam.matrixWorldInverse); R.setRenderTarget(rt); R.render(scene, cam); R.setRenderTarget(null); R.render(quadS, quadC); }
 let last = 0, manual = false;
 const recent = []; // the clock is read with a little wobble; the middle of the last few readings is what the display is really doing
 R.setAnimationLoop(t => { if (manual) return; const raw = clamp((t - last) / 1000, .001, .05); last = t; recent.push(raw); if (recent.length > 9) recent.shift(); const mid = [...recent].sort((a, b) => a - b)[recent.length >> 1]; tick(Math.abs(raw - mid) < mid * .4 ? mid : raw); draw(); });

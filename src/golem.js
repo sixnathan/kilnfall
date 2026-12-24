@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { V, C, mat, mesh, clamp, lerp, smooth, damp, angDiff, rnd, stretch, elbow } from './util.js';
+import { V, C, mat, mesh, clamp, lerp, smooth, damp, angDiff, rnd, stretch, elbow, veil } from './util.js';
 import { height, collide } from './land.js';
 const lathe = (pts, n = 9) => new T.LatheGeometry(pts.map(p => new T.Vector2(...p)), n);
 
@@ -13,6 +13,7 @@ export class Golem {
     const g = this.g = new T.Group(); g.scale.setScalar(s); g.rotation.order = 'YXZ'; scene.add(g);
     this.clay = mat(this.boss ? 0x2a7d86 : C.clay, { emissive: 0xffa060, emissiveIntensity: 0 }); const band = mat(this.boss ? C.scarf : C.glaze), dark = mat(C.clayDark);
     this.glow = new T.MeshBasicMaterial({ color: C.ember });
+    [this.clay, band, dark, this.glow].forEach(m => veil(m, 1.1));
     const b = this.body = new T.Group(); g.add(b);
     mesh(lathe([[.45, 0], [.95, .45], [1.08, 1], [.8, 1.55], [.5, 1.75], [.62, 1.9], [.45, 1.9]]), this.clay, 0, 0, 0, b);
     mesh(new T.CylinderGeometry(1.1, 1.06, .2, 9), band, 0, .95, 0, b);

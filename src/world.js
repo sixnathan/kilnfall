@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { V, C, mat, mesh, facet, clamp, smooth, rnd } from './util.js';
+import { V, C, mat, mesh, facet, veil, clamp, smooth, rnd } from './util.js';
 import { RADIUS, POND, height, solids } from './land.js';
 import { places, pots } from './places.js';
 import { Cleaver } from './cleave.js';
@@ -40,7 +40,7 @@ export function build(scene) {
   f.setAttribute('color', new T.BufferAttribute(cols, 3));
   const ground = new T.Mesh(f, mat(0xffffff, { vertexColors: true })); ground.receiveShadow = true; scene.add(ground);
 
-  const brick = mat(0xb04a4a), pale = mat(0xe9c7a0);
+  const brick = veil(mat(0xb04a4a), 1), pale = veil(mat(0xe9c7a0), 1);
   const home = kiln(scene, 0, -9, 1.25, pale);
   [[-27, -20], [25, -27], [33, 14], [-34, 15], [4, 37], [-12, -50], [48, -20], [-52, -8], [26, 52]].forEach(([x, z], i) => kiln(scene, x, z, .8 + (i % 3) * .3, brick));
 

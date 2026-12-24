@@ -1,11 +1,12 @@
 import * as T from 'three';
-import { V, C, mat, mesh, soft, rnd } from './util.js';
+import { V, C, mat, mesh, soft, veil, leafGap, rnd } from './util.js';
 import { height, solids, decks, POND } from './land.js';
 import { props, RAW } from './cleave.js';
 
 /* The landmarks. Each is a few big plain shapes that can be told apart from across the basin, and each is for moving on. */
 
 const rock = mat(0xb9604f), cap = mat(0xe2a07c), pale = mat(0xe9c7a0), brick = mat(0xb04a4a), bark = mat(0x5a3350), leaf = mat(0x2f8f8c), leaf2 = mat(0x44a894), bloom = mat(0xf0a8ac, { emissive: 0x6b2f3c }), bloom2 = mat(0xffd0c4, { emissive: 0x6b3a3c });
+[leaf, leaf2, bloom, bloom2].forEach(m => veil(m, leafGap)); veil(bark, .4);
 const crowns = [];
 
 /** A round block to stand on: sides of one colour, top of another. */
@@ -18,7 +19,7 @@ export function tree(scene, x, z, y, s, a = leaf, b = leaf2) {
   const g = new T.Group(); g.position.set(x, y, z); g.scale.setScalar(s); g.rotation.y = rnd(6); scene.add(g);
   soft(new T.CylinderGeometry(.17, .36, 4, 9).translate(0, 1.8, 0), bark, 0, 0, 0, g).rotation.z = .06; const crown = new T.Group(); crown.position.y = 3.6; g.add(crown);
   for (const [px, py, pz, r, m] of [[0, 1.2, 0, 1.75, a], [1.35, .75, .4, 1.15, a], [-1.2, .85, -.5, 1.25, a], [.2, 2.3, .1, 1.1, b]]) soft(new T.IcosahedronGeometry(r, 2).scale(1, .78, 1), m, px, py, pz, crown);
-  const solid = { x, z, r: .4 * s, top: y + 6.4 * s, lid: 1.1 * s, climb: true }; solids.push(solid); props.push({ x, z, y, top: y + 3.7 * s, r: .32 * s, parts: [g], solid, cap: RAW.wood, leaf: a.color.getHex() }); crowns.push({ o: crown, p: x + z });
+  const solid = { x, z, r: .4 * s, top: y + 6.65 * s, lid: .85 * s, climb: true }; solids.push(solid); props.push({ x, z, y, top: y + 3.7 * s, r: .32 * s, parts: [g], solid, cap: RAW.wood, leaf: a.color.getHex() }); crowns.push({ o: crown, p: x + z });
 }
 
 function courtyard(scene) { // the round floor in the middle, where most fights start

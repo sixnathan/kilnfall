@@ -17,6 +17,17 @@ const steps = new T.DataTexture(new Uint8Array([90, 175, 255]), 3, 1, T.RedForma
 steps.minFilter = steps.magFilter = T.NearestFilter; steps.needsUpdate = true;
 export const mat = (color, o = {}) => new T.MeshToonMaterial({ color, gradientMap: steps, ...o });
 
+/** Where the cat is, as the camera sees it. main.js keeps this up to date. */
+export const seen = { value: V(0, 0, -9) }, leafGap = { value: -.6 }; // on top of a tree the leaves underfoot stay
+/** Never hide the cat: whatever this is put on opens a round window where it comes between the camera and the cat.
+    `gap` is how much nearer than the cat a thing must be, so that what stands beside it stays whole. */
+export function veil(m, gap = 0) {
+  m.onBeforeCompile = s => { s.uniforms.seen = seen; s.uniforms.gap = gap.value === undefined ? { value: gap } : gap;
+    s.vertexShader = 'varying vec3 vPeek;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvPeek=mvPosition.xyz;');
+    s.fragmentShader = 'varying vec3 vPeek;uniform vec3 seen;uniform float gap;\n' + s.fragmentShader.replace('void main() {', 'void main() {\nfloat along=dot(vPeek,seen)/dot(seen,seen);if(along<1.-gap/length(seen)&&length(vPeek-seen*along)<1.25*along)discard;'); };
+  return m;
+}
+
 /** Un-share the corners so that every face takes the light as one flat facet. */
 export function facet(g) { const n = g.index ? g.toNonIndexed() : g; n.computeVertexNormals(); return n; }
 export function mesh(g, m, x = 0, y = 0, z = 0, parent) {

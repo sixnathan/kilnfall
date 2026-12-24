@@ -21,7 +21,7 @@ Then open http://localhost:5173. There is no build step and nothing to install: 
 | Camera | mouse, or arrow keys |
 | Sandbox | G adds a golem, B adds a giant, X clears them, P makes them stop or start fighting |
 
-There are gamepad and touch controls too.
+On a phone, the left half of the screen is a stick (push it all the way to run) and dragging the right half turns the camera. Gamepads work too. Leaves, golems and kilns open a round window when they would hide the cat.
 
 Leave the cat alone for a few seconds and it sits, washes, stretches and goes to sleep. Golems have no health bars: their clay blackens as they are hurt, and they tremble when their posture is about to break.
 
