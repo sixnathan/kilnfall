@@ -1,12 +1,12 @@
 import * as T from 'three';
-import { V, C, mat, mesh, facet, clamp, rnd } from './util.js';
+import { V, C, mat, mesh, facet, clamp, smooth, rnd } from './util.js';
 export const RADIUS = 44;
 export function height(x, z) {
   const r = Math.hypot(x, z);
   let h = Math.sin(x * .13 + 1) * Math.cos(z * .11) * .7 + Math.sin(x * .05 - z * .07) * .8;
   h *= clamp((r - 5) / 9);
-  const rim = Math.max(0, r - RADIUS); // terraces climb out of the basin
-  return h + Math.min(4, Math.floor(rim / 4)) * 1.5 + Math.min(1, rim) * .8;
+  const rim = Math.max(0, r - RADIUS); // long dunes roll up out of the basin
+  return h + smooth(clamp(rim / 26)) * (6.5 + Math.sin(Math.atan2(z, x) * 5) * 1.6);
 }
 export const solids = []; // {x, z, r}
 export const uniforms = { time: { value: 0 }, hero: { value: V() } };
@@ -36,12 +36,11 @@ export function build(scene) {
 
   const g = new T.PlaneGeometry(150, 150, 100, 100).rotateX(-Math.PI / 2), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) p.setY(i, height(p.getX(i), p.getZ(i)));
-  const f = facet(g), q = f.attributes.position, cols = new Float32Array(q.count * 3), c = new T.Color();
-  for (let i = 0; i < q.count; i += 3) {
-    const x = q.getX(i), z = q.getZ(i), y = (q.getY(i) + q.getY(i + 1) + q.getY(i + 2)) / 3, r = Math.hypot(x, z);
-    c.set(r > RADIUS ? [0xc65a55, 0xa94c5c, 0x8a4263, 0x6d3a66][Math.min(3, Math.floor((r - RADIUS) / 4))] : y < -.75 ? 0x2f8f8c : r < 9 ? 0xecc19c : y > .5 ? 0xd98f74 : 0xe3a688);
-    c.offsetHSL(0, 0, rnd(-.012, .012));
-    for (let k = 0; k < 3; k++) c.toArray(cols, (i + k) * 3);
+  g.computeVertexNormals(); const f = g, q = f.attributes.position, cols = new Float32Array(q.count * 3), c = new T.Color(), c2 = new T.Color();
+  for (let i = 0; i < q.count; i++) {
+    const x = q.getX(i), z = q.getZ(i), y = q.getY(i), r = Math.hypot(x, z);
+    // broad washes of colour that run into one another: sand, a teal hollow, dusk on the dunes
+    c.set(0xe9b08c).lerp(c2.set(0x35908c), smooth(clamp((-.5 - y) / .5))).lerp(c2.set(0xc4605a), smooth(clamp((r - RADIUS + 3) / 5))).lerp(c2.set(0x6d3a66), smooth(clamp((r - RADIUS - 4) / 16))); c.toArray(cols, i * 3);
   }
   f.setAttribute('color', new T.BufferAttribute(cols, 3));
   const ground = new T.Mesh(f, mat(0xffffff, { vertexColors: true })); ground.receiveShadow = true; scene.add(ground);
@@ -54,8 +53,8 @@ export function build(scene) {
   const blade = new T.ConeGeometry(.055, 1, 3, 3).translate(0, .5, 0), rm = mat(0x2f8f8c);
   rm.onBeforeCompile = s => { Object.assign(s.uniforms, uniforms);
     s.vertexShader = 'uniform float time;uniform vec3 hero;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      vec3 at=instanceMatrix[3].xyz;float k=position.y*position.y;vec2 a=at.xz-hero.xz;float n=length(a);
-      transformed.xz+=k*(vec2(sin(time*1.7+at.x*.6),cos(time*1.3+at.z*.5))*.16+a/max(n,.1)*smoothstep(1.6,.2,n)*.8);`); };
+      vec3 at=instanceMatrix[3].xyz;float k=position.y*position.y;vec2 a=at.xz-hero.xz;float gust=.5+.5*sin(at.x*.16+at.z*.07+time*.9)*sin(time*.23+at.z*.05);float n=length(a);
+      transformed.xz+=k*(vec2(sin(time*1.7+at.x*.6),cos(time*1.3+at.z*.5))*.07*(.4+gust)-vec2(.3,.06)*gust+a/max(n,.1)*smoothstep(1.6,.2,n)*.8);`); };
   const N = 1900, reeds = new T.InstancedMesh(facet(blade), rm, N), o = new T.Object3D();
   for (let i = 0; i < N; i++) {
     const b = Math.floor(i / 50), a = b * 2.4, R = 13 + (b * 7.3) % 28, w = rnd(6.28), s = Math.sqrt(rnd()) * 2.3;
@@ -64,7 +63,7 @@ export function build(scene) {
     reeds.setColorAt(i, c.set([0xffffff, 0xbdf5d8, 0xffd9a0][i % 7 ? i % 2 : 2]));
   }
   reeds.frustumCulled = false; scene.add(reeds);
-  for (let i = 0; i < 46; i++) { // shards of old pots, half buried
+  for (let i = 0; i < 14; i++) { // shards of old pots, half buried
     const a = rnd(6.28), r = rnd(11, 43), x = Math.cos(a) * r, z = Math.sin(a) * r;
     const m = mesh(new T.CylinderGeometry(rnd(.4, .8), rnd(.3, .5), rnd(.5, 1.1), 7, 1, true, 0, rnd(2, 5)), i % 4 ? brick : pale, x, height(x, z) + .1, z, scene);
     m.material.side = T.DoubleSide; m.rotation.set(rnd(-.6, .6), rnd(6), rnd(-.6, .6));

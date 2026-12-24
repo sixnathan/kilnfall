@@ -21,6 +21,8 @@ Then open http://localhost:5173. There is no build step and nothing to install: 
 
 There are gamepad and touch controls too.
 
+Leave the cat alone for a few seconds and it sits, washes, stretches and goes to sleep. The bars show only when they matter.
+
 ## Rules of the fight
 
 - **String:** all five slashes share one timing, reach and arc. The fifth hits twice as hard.
@@ -36,6 +38,8 @@ There are gamepad and touch controls too.
 
 - `RULES`, `STRING` and `MOVES` in `src/hero.js`: defence timings, the five-slash string, the heavies.
 - `Golem.update` in `src/golem.js`: attacks and wind-ups.
+- `Hero.draw` and `Hero.rest` in `src/hero.js`: gaits, turning, tail, and what the cat does when left alone.
+- `src/skin.js`: the single smooth skin drawn over the body, legs and tail.
 - `C` in `src/util.js`: colours. The outline shader is in `src/main.js`.
 
 `.mcp.json` registers the REA reverse-engineering server for Claude Code. The game does not use it.

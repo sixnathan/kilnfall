@@ -71,13 +71,13 @@ export class Golem {
       case 'stagger': if (this.t > 2.4) { this.go('stalk'); this.post = this.postMax * .6; // missed your chance: it stands up still shaken
         this.cool = .5; } break;
     }
-    this.face += clamp(angDiff(this.face, want), -turn * dt, turn * dt);
+    this.tv = damp(this.tv || 0, clamp(angDiff(this.face, want) * 5, -turn, turn), 9, dt); this.face += this.tv * dt; walk = this.go2 = walk > 6 ? walk : damp(Math.min(this.go2 || 0, 5), walk, 6, dt); const treads = walk > .4; // heavy things are slow to start and slow to stop
     this.pos.x += (Math.sin(this.face) * walk + this.push.x) * dt; this.pos.z += (Math.cos(this.face) * walk + this.push.z) * dt; this.push.multiplyScalar(Math.exp(-7 * dt)); collide(this.pos, this.r);
     for (const o of g.golems) if (o !== this && o.state !== 'dead') { const ex = this.pos.x - o.pos.x, ez = this.pos.z - o.pos.z, e = Math.hypot(ex, ez) || .1, m = this.r + o.r + .4; if (e < m) { this.pos.x += ex / e * (m - e) * .5; this.pos.z += ez / e * (m - e) * .5; } }
     if (dist < this.r + .4 && !hero.ghost && hero.y < 2.4 * this.s) { const e = dist || .1; hero.pos.x += dx / e * (this.r + .4 - dist); hero.pos.z += dz / e * (this.r + .4 - dist); }
     this.pos.y = height(this.pos.x, this.pos.z);
-    const was = Math.sin(this.phase); this.phase += dt * (walk ? 5 / Math.sqrt(this.s) : 0); if (walk && was * Math.sin(this.phase) < 0) g.step(this, dist);
-    this.walk = damp(this.walk || 0, walk ? 1 : 0, 8, dt); this.draw(dt);
+    const was = Math.sin(this.phase); this.phase += dt * walk * 2 / Math.sqrt(this.s); if (treads && was * Math.sin(this.phase) < 0) g.step(this, dist);
+    this.walk = damp(this.walk || 0, clamp(walk / 2), 8, dt); this.draw(dt);
   }
   draw(dt) {
     const u = this.up, st = this.state, t = this.t, w = this.walk || 0, ph = this.phase, q = this.boss && this.hp < this.max / 2 ? 1.35 : 1;

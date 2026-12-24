@@ -23,6 +23,10 @@ export function mesh(g, m, x = 0, y = 0, z = 0, parent) {
   const o = new T.Mesh(facet(g), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true;
   parent?.add(o); return o;
 }
+/** The same, left smooth: for soft things, which would flicker if every facet caught the light on its own. */
+export function soft(g, m, x = 0, y = 0, z = 0, parent) { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; parent?.add(o); return o; }
+/** A critically damped spring: starts gently, arrives gently, never overshoots. s = { x, v }. */
+export function spring(s, goal, w, dt) { const d = s.x - goal, e = Math.exp(-w * dt), j = (s.v + w * d) * dt; s.v = (s.v - w * j) * e; s.x = goal + (d + j) * e; return s.x; }
 const UP = V(0, 1, 0), d = V();
 /** Lay a unit-long mesh between two points. */
 export function stretch(m, a, b) {

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { V, C, clamp, damp, angDiff, rnd } from './util.js';
+import { V, C, clamp, damp, spring, angDiff, rnd } from './util.js';
 import { build, height, uniforms, solids } from './world.js';
 import { Hero } from './hero.js';
 import { Golem } from './golem.js';
@@ -21,7 +21,8 @@ const post = new T.ShaderMaterial({ depthTest: false, uniforms: { c: { value: rt
       vec2 q=u-.5;k=mix(k,vec3(.75,.06,.08),hurt*smoothstep(.2,.75,length(q)));
       gl_FragColor=vec4(pow(clamp(k,0.,1.),vec3(1./2.2)),1.);}` });
 const quadS = new T.Scene(), quadC = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); quadS.add(new T.Mesh(new T.PlaneGeometry(2, 2), post));
-function size() { const w = innerWidth, h = innerHeight, s = Math.max(2, Math.round(h / 270)), W = Math.ceil(w / s), H = Math.ceil(h / s); R.setSize(W, H, false); rt.setSize(W, H); post.uniforms.px.value.set(1 / W, 1 / H); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+// about 360 lines, and every art pixel an exact number of screen pixels, or they shimmer as things move
+function size() { const q = devicePixelRatio || 1, s = Math.max(1, Math.round(innerHeight * q / 360)), W = Math.ceil(innerWidth * q / s), H = Math.ceil(innerHeight * q / s); R.setSize(W, H, false); cv.style.width = W * s / q + 'px'; cv.style.height = H * s / q + 'px'; rt.setSize(W, H); post.uniforms.px.value.set(1 / W, 1 / H); cam.aspect = W / H; cam.updateProjectionMatrix(); }
 addEventListener('resize', size); size();
 
 /* Input. Click runs the set string. R plus the direction held picks a heavy; 1 to 5 pick one outright. */
@@ -52,14 +53,14 @@ function gamepad() { const p = navigator.getGamepads?.()?.find?.(Boolean); if (!
   on('a', 2, () => down(), up); on('h', 3, () => heavy()); on('p', 4, parry, () => guard = false); on('d', 1, () => press.dodge = true); on('j', 0, () => press.jump = true); pad.sprint = b(10) || b(6); }
 
 /* The sandbox */
-let stop = 0, shake = 0, golems = [], hurtFx = 0, clock = 0, sprintCam = 0, punch = 0, tilt = 0, focus = null;
+let stop = 0, shake = 0, golems = [], hurtFx = 0, clock = 0, sprintCam = 0, punch = 0, tilt = 0, big = 6, focus = null;
 $('hp').innerHTML = '<i></i>'.repeat(hero.max); const ui = () => { [...$('hp').children].forEach((e, i) => e.className = i < hero.hp ? '' : 'off'); $('hp').ariaLabel = `Health ${Math.max(0, hero.hp)} of ${hero.max}`; };
 function spawn(s = 1, at) { if (golems.length >= 8) return; let x, z, n = 0; do { const a = yaw + rnd(-.8, .8), r = rnd(9, 14); [x, z] = at || [hero.pos.x + Math.sin(a) * r, hero.pos.z + Math.cos(a) * r]; if (Math.hypot(x, z) > 40) { x *= .5; z *= .5; } } while (!at && ++n < 20 && solids.some(o => Math.hypot(o.x - x, o.z - z) < o.r + 2)); const g = new Golem(scene, x, z, s); if (!at) g.go('waking'); golems.push(g); return g; }
 function peace() { G.fight = !G.fight; snd.play(G.fight ? 'wake' : 'block'); }
 function clear() { golems.forEach(g => g.dispose()); golems = []; }
 const G = {
   fight: true, ui, get golems() { return golems; }, sound: (n, a) => snd.play(n, a), trail: (a, b, h) => fx.trail(a, b, h),
-  dust: (p, n) => fx.burst('puffs', p, n, 2.4, .24, .6, [0xf7cfa4, 0xffe3c2]), attackers: () => golems.filter(g => g.busy).length,
+  dust: (p, n) => fx.burst('puffs', p, Math.ceil(n * .6), 2.4, .13, .5, [0xf7cfa4, 0xffe3c2]), attackers: () => golems.filter(g => g.busy).length,
   nearest(max) { let best = null, bs = 1e9; for (const g of golems) { if (g.state === 'dead') continue; const d = g.pos.distanceTo(hero.pos) - g.r, a = Math.abs(angDiff(hero.face, Math.atan2(g.pos.x - hero.pos.x, g.pos.z - hero.pos.z))), s = d + a * 1.2; if (d < max && s < bs) { bs = s; best = g; } } return best; },
   cut(b, t, m, h) { for (const g of golems) { if (h.hits.has(g) || g.state === 'dead') continue; for (let i = 0; i <= 1; i += .25) { const p = b.clone().lerp(t, i); if (Math.hypot(p.x - g.pos.x, p.z - g.pos.z) < g.r + .12 && p.y < g.pos.y + 3.2 * g.s) { h.hits.add(g); if (g.hit(m, h.pos, h.boost, G)) G.impact(p, m, g, h.boost); break; } } } },
   thud(p) { snd.play('step'); shake = Math.max(shake, .16); fx.ring(p, 1.7, 0xffe3c2); },
@@ -80,24 +81,26 @@ const G = {
 };
 [[0, 15], [-18, 6], [19, 8]].forEach(p => spawn(1, p)); ui(); cv.focus();
 
-const camP = V(0, 4, -8), camT = V(0, 1, 2);
+const camP = V(0, 4, -8), camT = V(0, 1, 2), eye = { x: { x: 0, v: 0 }, y: { x: 1, v: 0 }, z: { x: 2, v: 0 } }, far = { x: 0, v: 0 }, near = { x: 0, v: 0 }, swing = { x: 0, v: 0 };
 function tick(real) {
-  gamepad(); clock += real; const slow = stop > 0 ? .04 : 1; stop -= real; const dt = real * slow, [mx, my] = axes();
-  yaw += (k('ArrowLeft') - k('ArrowRight')) * 2.4 * real; pitch = clamp(pitch + (k('ArrowDown') - k('ArrowUp')) * real, .02, 1.1); looked -= real; if (looked < 0 && hero.state === 'move') yaw -= mx * .75 * real;
+  gamepad(); clock += real; const slow = stop > 0 ? .1 : 1; stop -= real; const dt = real * slow, [mx, my] = axes();
+  yaw += (k('ArrowLeft') - k('ArrowRight')) * 2.4 * real; pitch = clamp(pitch + (k('ArrowDown') - k('ArrowUp')) * real, .02, 1.1); looked -= real; yaw -= spring(swing, looked < 0 && hero.state === 'move' ? mx * .9 : 0, 4, real) * real;
   const touchRun = Object.values(touches).some(t => t.move) && Math.hypot(stick.x, stick.y) > .98;
   const inp = { x: Math.sin(yaw) * my - Math.cos(yaw) * mx, z: Math.cos(yaw) * my + Math.sin(yaw) * mx, yaw, sprint: !!(k('ShiftLeft') || k('ShiftRight') || pad.sprint || touchRun), held: holding, guard, ...press }; for (const n in press) delete press[n];
-  hero.update(dt, inp, G); golems.forEach(g => g.update(dt, hero, G)); golems = golems.filter(g => !g.gone); fx.update(dt, real); uniforms.time.value = clock; uniforms.hero.value.copy(hero.pos);
-  $('post').style.width = clamp(hero.post / hero.postMax) * 100 + '%';
+  const n = Math.max(1, Math.ceil(real * 120 - .01)); // small equal steps: the same motion whatever the display does
+  for (let i = 0; i < n; i++) { hero.update(dt / n, inp, G); golems.forEach(g => g.update(dt / n, hero, G)); for (const e of ['slash', 'heavy', 'parry', 'dodge', 'jump']) delete inp[e]; } golems = golems.filter(g => !g.gone); fx.update(dt, real); uniforms.time.value = clock; uniforms.hero.value.copy(hero.pos);
+  $('hud').style.opacity = hero.hp < hero.max || hero.post > .1 || G.nearest(9) ? 1 : 0; $('post').style.width = clamp(hero.post / hero.postMax) * 100 + '%';
   if (focus && (focus.state === 'dead' || focus.pos.distanceTo(hero.pos) > 18)) focus = null; const f = focus || G.nearest(9); $('foe').style.visibility = f ? 'visible' : 'hidden'; if (f) { $('fh').style.width = clamp(f.hp / f.max) * 100 + '%'; $('fp').style.width = clamp(f.state === 'stagger' ? 1 : f.post / f.postMax) * 100 + '%'; }
   // the faster the cat runs, the further back and lower the camera hangs
-  const tg = G.nearest(7), foc = hero.pos.clone(), sp = Math.hypot(hero.vel.x, hero.vel.z); if (tg) foc.lerp(tg.pos, .2); foc.y = hero.pos.y + .85 + hero.y * .6; sprintCam = damp(sprintCam, hero.state === 'move' && inp.sprint ? clamp((sp - 6) / 4) : 0, 2.5, real);
-  camT.lerp(foc, 1 - Math.exp(-9 * real)); const D = (tg?.boss ? 9 : 6) + sprintCam * 2.2, py = Math.max(.02, pitch - sprintCam * .1), cp = V(camT.x - Math.sin(yaw) * Math.cos(py) * D, camT.y + Math.sin(py) * D, camT.z - Math.cos(yaw) * Math.cos(py) * D); cp.y = Math.max(cp.y, height(cp.x, cp.z) + .5); camP.lerp(cp, 1 - Math.exp(-16 * real));
-  punch = damp(punch, 0, 9, real); const fov = 52 + sprintCam * 9 - Math.min(punch, 12); // the lens jumps in on a hit and the frame leans with the swing
-  tilt = damp(tilt, hero.state === 'swing' ? hero.pose[5] * .09 : 0, 10, real); if (Math.abs(cam.fov - fov) > .05) { cam.fov = fov; cam.updateProjectionMatrix(); }
-  shake = damp(shake, 0, 8, real); cam.position.copy(camP).add(V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(shake * .35)); cam.lookAt(camT); cam.rotateZ(tilt);
+  const tg = G.nearest(7), pull = spring(near, tg ? .2 : 0, 3, real), foc = hero.pos.clone(), sp = Math.hypot(hero.vel.x, hero.vel.z); if (tg) foc.lerp(tg.pos, pull); else near.x = near.v = 0; foc.x += hero.vel.x * .15; foc.z += hero.vel.z * .15; foc.y = hero.pos.y + .85 + hero.y * .6; sprintCam = spring(far, clamp((sp - 6) / 4) * (hero.state === 'move' ? 1 : .5), 2.4, real);
+  ['x', 'y', 'z'].forEach(a => camT[a] = spring(eye[a], foc[a], a === 'y' ? 7 : 11, real)); const D = (big = damp(big, tg?.boss ? 9 : 6, 2, real)) + sprintCam * 2.2, py = Math.max(.02, pitch - sprintCam * .1), cp = V(camT.x - Math.sin(yaw) * Math.cos(py) * D, camT.y + Math.sin(py) * D, camT.z - Math.cos(yaw) * Math.cos(py) * D); cp.y = Math.max(cp.y, height(cp.x, cp.z) + .5); camP.copy(cp);
+  punch = damp(punch, 0, 9, real); const fov = 52 + sprintCam * 9 - Math.min(punch * .6, 7); // the lens jumps in on a hit and the frame leans with the swing
+  tilt = damp(tilt, hero.state === 'swing' ? hero.pose[5] * .04 : 0, 10, real); if (Math.abs(cam.fov - fov) > .05) { cam.fov = fov; cam.updateProjectionMatrix(); }
+  shake = damp(shake, 0, 8, real); cam.position.copy(camP).add(V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(shake * .22)); cam.lookAt(camT); cam.rotateZ(tilt);
   world.sky.position.copy(cam.position); world.sun.target.position.copy(hero.pos); world.sun.position.copy(hero.pos).add(V(-22, 24, 20)); hurtFx = damp(hurtFx, 0, 4, real); post.uniforms.hurt.value = hurtFx * .7;
 }
 function draw() { R.setRenderTarget(rt); R.render(scene, cam); R.setRenderTarget(null); R.render(quadS, quadC); }
 let last = 0, manual = false;
-R.setAnimationLoop(t => { if (manual) return; const dt = clamp((t - last) / 1000, 0, .04); last = t; tick(dt); draw(); });
+const recent = []; // the clock is read with a little wobble; the middle of the last few readings is what the display is really doing
+R.setAnimationLoop(t => { if (manual) return; const raw = clamp((t - last) / 1000, .001, .05); last = t; recent.push(raw); if (recent.length > 9) recent.shift(); const mid = [...recent].sort((a, b) => a - b)[recent.length >> 1]; tick(Math.abs(raw - mid) < mid * .4 ? mid : raw); draw(); });
 if (location.hostname === 'localhost') window.kiln = { hero, G, press, spawn, look: (y, p) => { yaw = y; pitch = p ?? pitch; }, hold: v => { holding = v; }, guard: v => { guard = v; if (v) press.parry = true; }, clear, sim(n, dt = 1 / 60) { manual = true; for (let i = 0; i < n; i++) tick(dt); }, step(n, dt) { this.sim(n, dt); draw(); } };
