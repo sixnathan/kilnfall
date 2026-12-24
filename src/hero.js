@@ -32,6 +32,11 @@ export const STRING = [
   // 5. coils to the floor, cuts, is carried round high in the air and lands in a held crouch
   { ...LIGHT, thud: 1, last: 1, dmg: 2, post: 2, push: 6, stop: .12, cancel: .84, dur: 1.12, keys: [[0, [0, -.15, 0, 0, .22, -.1, -.15, -.7, -1, .15, 0, .1]], [.1, [-1.1, -.08, -.25, 0, .32, -.8, -1.15, -.1, -.2, -.26, 0, .1]], [.2, [.4, .1, .2, .3, 0, .5, 1.05, 0, .1, .26, .3, 0]], [.34, [3.8, .1, -.35, 1.05, 0, .1, .6, .1, 0, .2, .9, 0]], [.46, [6.2, 0, -.15, .75, 0, .2, .8, 0, 0, .15, .8, 0]], [.57, [TAU + .75, -.06, .12, 0, .32, .6, 1.1, .1, .1, .14, 0, 0]], [.84, [TAU + .7, -.06, .1, 0, .3, .55, 1.05, .12, .08, .12, 0, 0]], [1.12, [TAU, 0, 0, 0, .08, 0, 0, 0, 0, 0, 0, .35]]] },
 ];
+/* IN THE AIR the same click is a downswing, or a thrust when a direction is held. Same timing and hit shape as the string. */
+const AIR = {
+  airDown: { ...LIGHT, air: 1, fall: .13, keys: [[.1, [0, 1, 0, 0, 0, 0, 0, .55, -1.5, -.12, .7, 0]], [.2, [0, -.6, 0, 0, 0, 0, 0, -.7, -1.5, .22, .2, 0]], [.3, [0, -.35, 0, 0, .2, 0, 0, -1.1, -1.5, .24, .1, 0]], [.44, [0, -.1, 0, 0, .26, 0, 0, -.8, -1.2, .12, 0, 0]]] }, // hangs, rears back, and comes down with the blade
+  airThrust: { ...LIGHT, air: 1, hang: .27, push: 3, lunge: [.1, .28, 4.2], keys: [[.1, [-.5, .2, 0, 0, .05, -.5, -.3, .1, 0, -.3, .9, 0]], [.19, [.3, -.02, 0, .05, 0, .3, 1.15, 0, 0, .3, -1, 0]], [.3, [.3, -.08, 0, 0, 0, .3, 1.15, -.05, 0, .25, -.9, 0]]] }, // gathers up, then one long line behind the point
+};
 /* HEAVIES: R plus a direction picks one. */
 export const MOVES = {
   leftH: { heavy: 1, dur: .95, live: [.29, .5], cancel: .68, dmg: 3, post: 3, stop: .1, push: 6, lunge: [.24, .46, 1.8], keys: [[.25, [-1.3, -.08, -.3, 0, .32, -.9, -1.2, -.1, -.2, -.25, 0, .1]], [.38, [2.4, .05, .25, .4, 0, .4, .9, 0, .1, .15, .6, 0]], [.52, [TAU + .7, 0, .25, .05, .18, .6, 1.1, 0, .1, .2, 0, 0]], [.74, [TAU + .5, 0, .1, 0, .2, .4, .9, 0, 0, .1, 0, 0]]] }, // flat whirl to the left
@@ -75,7 +80,7 @@ export class Hero {
   }
   reset(keep) {
     if (!keep) { this.pos.set(0, height(0, 2), 2); this.face = 0; this.rope.forEach((n, i) => { n.p.set(0, .8, 2 - i * .15); n.o.copy(n.p); }); this.legs.forEach(l => { l.p.set(l.s * .14, 0, 2 + l.f * .3); l.t = 1; }); }
-    Object.assign(this, { hp: this.max, post: 0, state: 'move', t: 0, inv: keep ? 1.5 : 0, buffer: null, y: 0, vy: 0, moveName: null, step: 0, stepT: 0, counter: 0, lastParry: 9, haste: 0, feintT: 0, flick: 0, calm: 9, air2: true, hurtT: 0, wall: null, wallT: 0 }); this.vel.set(0, 0, 0); this.yaw.v = this.go.x = this.go.v = 0;
+    Object.assign(this, { hp: this.max, post: 0, state: 'move', t: 0, inv: keep ? 1.5 : 0, buffer: null, y: 0, vy: 0, moveName: null, step: 0, stepT: 0, counter: 0, lastParry: 9, haste: 0, feintT: 0, flick: 0, calm: 9, air2: true, thrust: false, hurtT: 0, wall: null, wallT: 0 }); this.vel.set(0, 0, 0); this.yaw.v = this.go.x = this.go.v = 0;
   }
   get ghost() { return this.state === 'roll' || this.state === 'slide' || (this.state === 'swing' && this.mv.ghost); }
   /** Set the skeleton from a pose. The drawing and the hit test both use this, so the blade cuts where it is seen. */
@@ -86,7 +91,7 @@ export class Hero {
     const s = p[11] * 1.15; this.sword.quaternion.setFromUnitVectors(Y, V(-Math.cos(s), 0, -Math.sin(s)));
   }
   start(id, target, yaw, g) {
-    let m; if (id === 'string') { if (this.stepT <= 0) this.step = 0; m = STRING[this.step]; this.beat = this.step + 1; this.step = (this.step + 1) % STRING.length; this.stepT = m.cancel + .5; } else { m = MOVES[id]; this.step = 0; this.beat = 0; }
+    let m; if (id === 'string') { if (this.stepT <= 0) this.step = 0; m = STRING[this.step]; this.beat = this.step + 1; this.step = (this.step + 1) % STRING.length; this.stepT = m.cancel + .5; } else { m = MOVES[id] || AIR[id]; this.step = 0; this.beat = 0; }
     Object.assign(this, { mv: m, state: 'swing', moveName: id, t: 0, hits: new Set(), landed: false, leapt: false, reach: m.lunge[2], aim: yaw, boost: 1 });
     if (target) { const dx = target.pos.x - this.pos.x, dz = target.pos.z - this.pos.z, d = Math.hypot(dx, dz); this.aim = Math.atan2(dx, dz); this.reach = m.ghost ? d + target.r + 1.5 : clamp(d - target.r - 1.05, -.1, m.lunge[2] * 1.5); }
     if (this.counter > 0) { this.boost = 2; this.counter = 0; }
@@ -114,7 +119,7 @@ export class Hero {
         else if (!up) { this.vy = st === 'slide' ? 9.6 : 8.6; this.y = .03; } else if (this.air2) { this.vy = 7.6; this.air2 = false; g.dust(this.root.position, 4); } else used = false;
         if (used) { this.state = 'move'; this.sqv = 5; g.sound('jump'); }
       }
-      else if (k === 'slash' && (free || (st === 'roll' && this.t > .1))) { const id = st === 'roll' || st === 'slide' ? 'dart' : up && pick !== 'string' ? 'plunge' : pick; this.start(id, g.nearest(id === 'dart' ? 6 : id === 'string' ? 4 : 6.5), inp.yaw, g); }
+      else if (k === 'slash' && (free || (st === 'roll' && this.t > .1))) { const id = st === 'roll' || st === 'slide' ? 'dart' : up ? pick !== 'string' ? 'plunge' : moving && !this.thrust ? 'airThrust' : 'airDown' : pick; if (id === 'airThrust') { this.thrust = true; this.face = Math.atan2(want.x, want.z); } this.start(id, g.nearest(id === 'dart' ? 6 : id === 'airThrust' ? 5 : id === 'string' ? 4 : 6.5), id === 'airThrust' ? this.face : inp.yaw, g); }
       else used = false;
       if (used) this.buffer = null;
     }
@@ -135,18 +140,19 @@ export class Hero {
       const s = t => smooth(clamp((t - a) / (b - a))), step = (s(this.t) - s(prev)) * this.reach / Math.max(dt, 1e-4); this.vel.set(Math.sin(this.face) * step, 0, Math.cos(this.face) * step); if (M.light && moving) this.vel.addScaledVector(want, this.reach > .1 ? 2.2 : 1.2); // keep moving through the string
       if (M.hop) this.y = Math.sin(clamp((this.t - .12) / (M.land - .12)) * Math.PI) * M.hop;
       if (M.jump && !this.leapt && this.t >= M.jump[0]) { this.leapt = true; this.vy = M.jump[1]; this.y = Math.max(this.y, .03); }
-      if (M.dive) { if (this.t > .12 && this.y > 0) this.vy = -24; if (this.y > 0) this.t = Math.min(this.t, M.dive); } else if (up && !M.jump) this.vy = Math.max(this.vy, -1.5);
+      if (M.dive) { if (this.t > .12 && this.y > 0) this.vy = -24; if (this.y > 0) this.t = Math.min(this.t, M.dive); } else if (M.fall) this.vy = this.t < M.fall ? Math.max(this.vy * Math.exp(-14 * dt), .2) : up ? Math.min(this.vy, -13) : this.vy;
+      else if (M.hang) { if (up && this.t < M.hang) this.vy = 25 * dt; } else if (up && !M.jump) this.vy = Math.max(this.vy, -1.5);
       for (let i = 1; i <= 5; i++) { // sample between frames, so a fast edge never skips past a body
         const t = prev + dt * i / 5; if (t < M.live[0] - .06 || t > M.live[1] + .1) continue; this.rig(this.poseAt(t)); this.sword.updateWorldMatrix(true, false); const base = V(0, .3, 0).applyMatrix4(this.sword.matrixWorld), tip = V(0, 1.6, 0).applyMatrix4(this.sword.matrixWorld);
         g.trail(base, tip, this.boost > 1 ? 2 : 1); if (!M.light && t >= M.live[0] && t <= M.live[1]) g.cut(base, tip, M, this); }
-      if (M.light && this.t >= M.live[0] && prev <= M.live[1]) { g.arc(M, this); if (!this.landed) { this.landed = true; g.dust(this.pos, M.thud ? 9 : 4); if (M.thud) g.thud(this.pos); } }
+      if (M.light && this.t >= M.live[0] && prev <= M.live[1]) { g.arc(M, this); if (!this.landed) { this.landed = true; if (M.thud) g.dust(this.pos, 7); if (M.thud) g.thud(this.pos); } }
       if (M.hop && !this.landed && this.t >= M.land) { this.landed = true; g.land(this, M); }
       const np = this.poseAt(this.t); if (dt > 1e-3) this.pv = np.map((v, i) => clamp((v - this.pose[i]) / dt, -20, 20)); this.pose = np; if (this.t > M.dur || (this.t > M.cancel + .06 && moving && !this.buffer)) this.state = 'move';
     } else if (this.state === 'roll') { const k = clamp(this.t / RULES.dodge), s = 10.5 * (1 - k * .6) * (this.back ? -.85 : 1); this.vel.set(Math.sin(this.face) * s, 0, Math.cos(this.face) * s); flip = smooth(k) * TAU * (this.back ? -1 : 1); goal = P.tuck; if (k >= 1) this.state = 'move'; }
     else if (this.state === 'slide') { const s = 12.5 * (1 - this.t * .75); this.vel.set(Math.sin(this.face) * s, 0, Math.cos(this.face) * s); goal = P.slide; if (rnd(1) < .5) g.dust(this.pos, 1); if (this.t > .65) this.state = 'move'; }
     else { this.vel.multiplyScalar(Math.exp(-6 * dt)); goal = P.broke; if (this.state !== 'dead' && this.t > (this.state === 'broke' ? RULES.broken : .32)) this.state = 'move'; if (this.state === 'dead' && this.t > 1.8) { this.reset(true); g.ui(); } }
     if (!(this.state === 'swing' && this.mv.hop) && (this.y > 0 || this.vy > 0)) { this.vy -= 25 * dt; this.y = Math.max(0, this.y + this.vy * dt); }
-    if (this.y === 0 && was > 0) { this.sqv = clamp(this.vy * .45, -7, -2); this.air2 = true; g.dust(this.pos, 4); if (this.state === 'swing' && this.mv.dive) g.land(this, this.mv); this.vy = 0; }
+    if (this.y === 0 && was > 0) { this.sqv = clamp(this.vy * .45, -7, -2); this.air2 = true; this.thrust = false; g.dust(this.pos, 4); if (this.state === 'swing' && this.mv.fall) { g.dust(this.pos, 5); g.thud(this.pos); } if (this.state === 'swing' && this.mv.dive) g.land(this, this.mv); this.vy = 0; }
     if (goal !== P.sit && goal !== P.stretch && goal !== P.loaf) this.wash = this.doze = 0; if (this.state !== 'move' || moving || up || (g.fight && g.nearest(9))) this.still = 0; else this.still += dt;
     if (this.flick > 0) goal = P.parry;
     if (this.state !== 'swing') { // a spring carries the body's speed out of a slash and into whatever comes next

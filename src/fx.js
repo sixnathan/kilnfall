@@ -8,25 +8,32 @@ class Pool {
   update(dt) { this.a.forEach((a, i) => { a.t += dt; const k = a.t / a.d; if (k < 1) { a.v.y -= this.grav * dt; a.p.addScaledVector(a.v, dt); if (this.bounce) { const f = height(a.p.x, a.p.z) + .05; if (a.p.y < f) { a.p.y = f; a.v.y *= -.4; a.v.x *= .6; a.v.z *= .6; } } else a.v.multiplyScalar(Math.exp(-3 * dt)); }
     this.o.position.copy(a.p); this.o.rotation.set(a.r.x + a.t * 5, a.r.y, a.r.z + a.t * 4); this.o.scale.setScalar(k < 1 ? a.s * (1 - k * k) : 0); this.o.updateMatrix(); this.m.setMatrixAt(i, this.o.matrix); }); this.m.instanceMatrix.needsUpdate = true; }
 }
-const N = 90;
+const N = 160, LIFE = .15;
 export class FX {
   constructor(scene) {
     this.shards = new Pool(scene, new T.TetrahedronGeometry(1), mat(0xffffff), 180, 20, true); this.puffs = new Pool(scene, new T.IcosahedronGeometry(1, 0), mat(0xffffff), 90, -.6, false); this.sparks = new Pool(scene, new T.OctahedronGeometry(1), new T.MeshBasicMaterial(), 90, 9, false);
-    this.pts = []; const g = this.g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(N * 6), 3)); g.setAttribute('color', new T.BufferAttribute(new Float32Array(N * 8), 4));
+    this.pts = []; this.quiet = 9; this.stroke = 0; this.run = 0; const g = this.g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(N * 6), 3)); g.setAttribute('color', new T.BufferAttribute(new Float32Array(N * 8), 4));
     const ix = []; for (let i = 0; i < N - 1; i++) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } g.setIndex(ix);
     this.ribbon = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, side: T.DoubleSide, depthWrite: false })); this.ribbon.frustumCulled = false; scene.add(this.ribbon);
-    this.rings = Array.from({ length: 4 }, () => { const m = new T.Mesh(new T.RingGeometry(.82, 1, 28).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide })); m.visible = false; scene.add(m); return { m, t: 9, r: 1 }; });
+    this.rings = Array.from({ length: 4 }, () => { const m = new T.Mesh(new T.RingGeometry(.93, 1, 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide })); m.visible = false; scene.add(m); return { m, t: 9, r: 1 }; });
   }
-  trail(b, t, heavy) { this.pts.push({ b: b.clone().lerp(t, .1), t: t.clone(), age: 0, heavy }); if (this.pts.length > N) this.pts.shift(); }
+  /** The blade's wake: a thin streak behind the tip, only where the blade is really moving. Each stroke is its own; nothing joins two. */
+  trail(b, t, power) {
+    let l = this.pts[this.pts.length - 1]; if (this.quiet > .07 || !l) { this.stroke++; this.run = 0; l = null; } this.quiet = 0;
+    const step = l ? l.t.distanceTo(t) : 0; if (l && step < .07) return; this.run += step;
+    this.pts.push({ b: b.clone(), t: t.clone(), age: 0, power, id: this.stroke, in: Math.min(1, this.run / 1.4) }); if (this.pts.length > N) this.pts.shift();
+  }
   ring(p, r, col) { const k = this.rings.reduce((a, b) => a.t > b.t ? a : b); k.t = 0; k.r = r; k.m.position.copy(p); k.m.position.y = height(p.x, p.z) + .15; k.m.material.color.set(col); }
   burst(pool, p, n, sp, s, d, cols) { for (let i = 0; i < n; i++) this[pool].add(p, V(rnd(-1, 1), rnd(.1, 1.3), rnd(-1, 1)).multiplyScalar(sp * rnd(.4, 1)), s * rnd(.5, 1.2), d * rnd(.6, 1.2), cols[i % cols.length]); }
   update(dt, real) {
     this.shards.update(dt); this.puffs.update(dt); this.sparks.update(dt);
-    this.pts.forEach(p => p.age += real); this.pts = this.pts.filter(p => p.age < .24);
+    this.quiet += dt; this.pts.forEach(p => p.age += dt); this.pts = this.pts.filter(p => p.age < LIFE); // it ages with the fight, so it holds still with the blade when a blow lands
     const P = this.g.attributes.position, K = this.g.attributes.color, n = this.pts.length;
-    this.pts.forEach((p, i) => { const k = 1 - p.age / .24; const b = p.b.clone().lerp(p.t, 1 - k); P.setXYZ(i * 2, b.x, b.y, b.z); P.setXYZ(i * 2 + 1, p.t.x, p.t.y, p.t.z); const y = p.heavy > 1 ? .5 : .85; K.setXYZW(i * 2, 1, y * .55, .2, k * .55); K.setXYZW(i * 2 + 1, 1, y, y * .7, k); });
-    P.needsUpdate = K.needsUpdate = true; this.g.setDrawRange(0, Math.max(0, n - 1) * 6);
-    for (const r of this.rings) { r.t += dt; const k = r.t / .38; r.m.visible = k < 1; if (k < 1) { const s = r.r * (1 - (1 - k) ** 3); r.m.scale.set(s, 1, s); r.m.material.opacity = 1 - k; } }
+    this.pts.forEach((p, i) => { const k = 1 - p.age / LIFE, b = p.b.clone().lerp(p.t, 1 - .5 * k * p.in), a = k * k * p.in * (p.power > 1 ? .6 : .42);
+      P.setXYZ(i * 2, b.x, b.y, b.z); P.setXYZ(i * 2 + 1, p.t.x, p.t.y, p.t.z); K.setXYZW(i * 2, 1, .5, .22, 0); K.setXYZW(i * 2 + 1, 1, p.power > 1 ? .72 : .62, .32, a); });
+    const X = this.g.index; for (let i = 0; i < n - 1; i++) { const q = i * 2, on = this.pts[i].id === this.pts[i + 1].id; [q, q + 1, q + 2, q + 1, q + 3, q + 2].forEach((v, j) => X.setX(i * 6 + j, on ? v : q)); }
+    P.needsUpdate = K.needsUpdate = X.needsUpdate = true; this.g.setDrawRange(0, Math.max(0, n - 1) * 6);
+    for (const r of this.rings) { r.t += dt; const k = r.t / .38; r.m.visible = k < 1; if (k < 1) { const s = r.r * (1 - (1 - k) ** 3); r.m.scale.set(s, 1, s); r.m.material.opacity = .4 * (1 - k) ** 2; } }
   }
 }
 /** Every sound is made here from noise and oscillators; there are no samples. */

@@ -12,6 +12,7 @@ Then open http://localhost:5173. There is no build step and nothing to install: 
 |---|---|
 | Move, run | WASD, Shift |
 | Slash | click or J: a set string of five. Hold to keep going |
+| In the air | the same click is a downswing, or a forward thrust while you hold a direction (one thrust per jump) |
 | Heavy | R, or R with W, A, S or D. Keys 1 to 5 pick one directly |
 | Parry, block | right click or F. Tap to parry, hold to block |
 | Dodge | Q. While running it is a slide; it also works once in the air |
@@ -25,7 +26,7 @@ Leave the cat alone for a few seconds and it sits, washes, stretches and goes to
 
 ## Rules of the fight
 
-- **String:** all five slashes share one timing, reach and arc. The fifth hits twice as hard.
+- **String:** all five slashes, and the two in the air, share one timing, reach and arc. The fifth hits twice as hard.
 - **Heavies** (R with a direction): left whirl (A), right whirl (D), pounce (W), backflip (S), front-flip slam (none). In the air, R dives.
 - **Parry:** a golem's eyes flash white just before a blow lands. Parry within 0.2 s and your next slash hits double. Hasty presses shrink the window to 0.13 s, 0.07 s, then nothing; half a second's calm or a clean parry restores it.
 - **Posture** (yellow bar): blocking fills yours, and a full bar leaves you open for 1.2 s. A parry can never break you. It drains after 1 s without a blow, twice as fast while you hold block, and more slowly the more hurt you are. It does not drain while you attack, run or dodge.
