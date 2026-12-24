@@ -1,0 +1,40 @@
+import * as T from 'three';
+export const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
+export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+export const lerp = (a, b, t) => a + (b - a) * t;
+export const smooth = t => t * t * (3 - 2 * t);
+export const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
+export const angDiff = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+export const rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
+/** Direction from yaw (0 = ahead, + = the character's left) and pitch. Pitch past 90 degrees goes over the head. */
+export const dir = (yaw, pitch, out = V()) =>
+  out.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+
+export const C = { ink: 0x3a2348, coral: 0xe8705a, apricot: 0xffb45e, bone: 0xfff0d9, glaze: 0x54d0c0,
+  deep: 0x1f6f7a, clay: 0xc9563f, clayDark: 0x8d3a45, coat: 0x2c4a86, scarf: 0xffd23f, skin: 0xb9714e, ember: 0xff7a2a };
+
+const steps = new T.DataTexture(new Uint8Array([90, 175, 255]), 3, 1, T.RedFormat);
+steps.minFilter = steps.magFilter = T.NearestFilter; steps.needsUpdate = true;
+export const mat = (color, o = {}) => new T.MeshToonMaterial({ color, gradientMap: steps, ...o });
+
+/** Un-share the corners so that every face takes the light as one flat facet. */
+export function facet(g) { const n = g.index ? g.toNonIndexed() : g; n.computeVertexNormals(); return n; }
+export function mesh(g, m, x = 0, y = 0, z = 0, parent) {
+  const o = new T.Mesh(facet(g), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true;
+  parent?.add(o); return o;
+}
+const UP = V(0, 1, 0), d = V();
+/** Lay a unit-long mesh between two points. */
+export function stretch(m, a, b) {
+  d.subVectors(b, a); const l = d.length() || 1e-4;
+  m.position.addVectors(a, b).multiplyScalar(.5); m.quaternion.setFromUnitVectors(UP, d.divideScalar(l)); m.scale.y = l;
+}
+const ax = V(), pl = V();
+/** Two-bone IK. Returns the elbow, and pulls an unreachable target back within reach. */
+export function elbow(s, t, a, b, pole, out) {
+  ax.subVectors(t, s); let l = ax.length() || 1e-4; ax.divideScalar(l);
+  if (l > a + b - .01) { l = a + b - .01; t.copy(s).addScaledVector(ax, l); }
+  const k = clamp((a * a - b * b + l * l) / (2 * l), -a, a);
+  pl.copy(pole).addScaledVector(ax, -pole.dot(ax)).normalize();
+  return out.copy(s).addScaledVector(ax, k).addScaledVector(pl, Math.sqrt(Math.max(0, a * a - k * k)));
+}

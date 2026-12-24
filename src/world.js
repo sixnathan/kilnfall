@@ -1,0 +1,81 @@
+import * as T from 'three';
+import { V, C, mat, mesh, facet, clamp, rnd } from './util.js';
+export const RADIUS = 44;
+export function height(x, z) {
+  const r = Math.hypot(x, z);
+  let h = Math.sin(x * .13 + 1) * Math.cos(z * .11) * .7 + Math.sin(x * .05 - z * .07) * .8;
+  h *= clamp((r - 5) / 9);
+  const rim = Math.max(0, r - RADIUS); // terraces climb out of the basin
+  return h + Math.min(4, Math.floor(rim / 4)) * 1.5 + Math.min(1, rim) * .8;
+}
+export const solids = []; // {x, z, r}
+export const uniforms = { time: { value: 0 }, hero: { value: V() } };
+const smoke = [];
+function kiln(scene, x, z, s, m) {
+  const g = new T.Group(); g.position.set(x, height(x, z) - .2, z); g.scale.setScalar(s); scene.add(g);
+  const prof = [[2.3, 0], [2.5, 1], [2.1, 2.3], [1, 3.4], [.72, 4.2], [.62, 7], [.85, 7.1], [.85, 7.5], [.5, 7.5]];
+  mesh(new T.LatheGeometry(prof.map(p => new T.Vector2(...p)), 9), m, 0, 0, 0, g);
+  const mouth = mesh(new T.CylinderGeometry(.75, .75, .3, 8), new T.MeshBasicMaterial({ color: C.ink }), 0, .95, 2.3, g);
+  mouth.rotation.x = Math.PI / 2;
+  solids.push({ x, z, r: 2.5 * s });
+  return { mouth, top: V(x, g.position.y + 7.5 * s, z), lit: false };
+}
+export function build(scene) {
+  scene.fog = new T.Fog(0xf59a7c, 32, 105);
+  const sky = new T.Mesh(new T.SphereGeometry(160, 24, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false,
+    vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `varying vec3 p;void main(){vec3 d=normalize(p);float h=floor(clamp(d.y*1.6+.1,0.,1.)*9.)/9.;
+      vec3 c=mix(vec3(.92,.32,.2),vec3(.16,.36,.46),smoothstep(0.,.75,h));
+      float s=dot(d,normalize(vec3(-.55,.3,.78)));c=mix(c,vec3(1.,.72,.36),step(.985,s));
+      gl_FragColor=vec4(c,1.);}` }));
+  scene.add(sky);
+  scene.add(new T.HemisphereLight(0xffc9a8, 0x4d4a8c, 1.5));
+  const sun = new T.DirectionalLight(0xffd9a0, 3.1); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, { left: -19, right: 19, top: 19, bottom: -19, near: 1, far: 80 }); sun.shadow.bias = -.002; sun.shadow.normalBias = .05;
+  scene.add(sun, sun.target);
+
+  const g = new T.PlaneGeometry(150, 150, 100, 100).rotateX(-Math.PI / 2), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setY(i, height(p.getX(i), p.getZ(i)));
+  const f = facet(g), q = f.attributes.position, cols = new Float32Array(q.count * 3), c = new T.Color();
+  for (let i = 0; i < q.count; i += 3) {
+    const x = q.getX(i), z = q.getZ(i), y = (q.getY(i) + q.getY(i + 1) + q.getY(i + 2)) / 3, r = Math.hypot(x, z);
+    c.set(r > RADIUS ? [0xc65a55, 0xa94c5c, 0x8a4263, 0x6d3a66][Math.min(3, Math.floor((r - RADIUS) / 4))] : y < -.75 ? 0x2f8f8c : r < 9 ? 0xecc19c : y > .5 ? 0xd98f74 : 0xe3a688);
+    c.offsetHSL(0, 0, rnd(-.012, .012));
+    for (let k = 0; k < 3; k++) c.toArray(cols, (i + k) * 3);
+  }
+  f.setAttribute('color', new T.BufferAttribute(cols, 3));
+  const ground = new T.Mesh(f, mat(0xffffff, { vertexColors: true })); ground.receiveShadow = true; scene.add(ground);
+
+  const brick = mat(0xb04a4a), pale = mat(0xe9c7a0);
+  const home = kiln(scene, 0, -9, 1.25, pale);
+  [[-27, -20], [25, -27], [33, 14], [-34, 15], [4, 37], [-12, -50], [48, -20], [-52, -8], [26, 52]].forEach(([x, z], i) => kiln(scene, x, z, .8 + (i % 3) * .3, brick));
+
+  // glaze-reeds: they sway, and lean away from whoever walks through
+  const blade = new T.ConeGeometry(.055, 1, 3, 3).translate(0, .5, 0), rm = mat(0x2f8f8c);
+  rm.onBeforeCompile = s => { Object.assign(s.uniforms, uniforms);
+    s.vertexShader = 'uniform float time;uniform vec3 hero;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vec3 at=instanceMatrix[3].xyz;float k=position.y*position.y;vec2 a=at.xz-hero.xz;float n=length(a);
+      transformed.xz+=k*(vec2(sin(time*1.7+at.x*.6),cos(time*1.3+at.z*.5))*.16+a/max(n,.1)*smoothstep(1.6,.2,n)*.8);`); };
+  const N = 1900, reeds = new T.InstancedMesh(facet(blade), rm, N), o = new T.Object3D();
+  for (let i = 0; i < N; i++) {
+    const b = Math.floor(i / 50), a = b * 2.4, R = 13 + (b * 7.3) % 28, w = rnd(6.28), s = Math.sqrt(rnd()) * 2.3;
+    const x = Math.cos(a) * R + Math.cos(w) * s, z = Math.sin(a) * R + Math.sin(w) * s;
+    o.position.set(x, height(x, z) - .05, z); o.scale.set(1, rnd(.6, 1.35), 1); o.rotation.y = rnd(6); o.updateMatrix(); reeds.setMatrixAt(i, o.matrix);
+    reeds.setColorAt(i, c.set([0xffffff, 0xbdf5d8, 0xffd9a0][i % 7 ? i % 2 : 2]));
+  }
+  reeds.frustumCulled = false; scene.add(reeds);
+  for (let i = 0; i < 46; i++) { // shards of old pots, half buried
+    const a = rnd(6.28), r = rnd(11, 43), x = Math.cos(a) * r, z = Math.sin(a) * r;
+    const m = mesh(new T.CylinderGeometry(rnd(.4, .8), rnd(.3, .5), rnd(.5, 1.1), 7, 1, true, 0, rnd(2, 5)), i % 4 ? brick : pale, x, height(x, z) + .1, z, scene);
+    m.material.side = T.DoubleSide; m.rotation.set(rnd(-.6, .6), rnd(6), rnd(-.6, .6));
+  }
+  return { sky, sun, home };
+}
+/** Push a circle out of the kilns and the rim. Returns the wall's normal when it touched a kiln. */
+export function collide(p, r) {
+  let n = null;
+  for (const s of solids) { const dx = p.x - s.x, dz = p.z - s.z, d = Math.hypot(dx, dz) || .01, m = s.r + r;
+    if (d < m) { n = { x: dx / d, z: dz / d }; p.x = s.x + dx / d * m; p.z = s.z + dz / d * m; } }
+  const d = Math.hypot(p.x, p.z); if (d > RADIUS - 1) { p.x *= (RADIUS - 1) / d; p.z *= (RADIUS - 1) / d; }
+  return n;
+}

@@ -1,0 +1,4 @@
+node_modules/
+.DS_Store
+# local copy of the REA skill (third-party); see README
+.claude/

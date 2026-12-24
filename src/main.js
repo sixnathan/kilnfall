@@ -1,0 +1,103 @@
+import * as T from 'three';
+import { V, C, clamp, damp, angDiff, rnd } from './util.js';
+import { build, height, uniforms, solids } from './world.js';
+import { Hero } from './hero.js';
+import { Golem } from './golem.js';
+import { FX, Sound } from './fx.js';
+const $ = i => document.getElementById(i), cv = $('c');
+const R = new T.WebGLRenderer({ canvas: cv, antialias: false }); R.setPixelRatio(1); R.shadowMap.enabled = true; R.shadowMap.type = T.BasicShadowMap;
+const scene = new T.Scene(), cam = new T.PerspectiveCamera(52, 1, .3, 220), world = build(scene), hero = new Hero(scene), fx = new FX(scene), snd = new Sound();
+
+/* Picture: the scene is drawn small, inked wherever depth jumps, then scaled up without smoothing. */
+const rt = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthTexture: new T.DepthTexture(4, 4) });
+const post = new T.ShaderMaterial({ depthTest: false, uniforms: { c: { value: rt.texture }, d: { value: rt.depthTexture }, px: { value: new T.Vector2() }, hurt: { value: 0 } },
+  vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader: `varying vec2 u;uniform sampler2D c,d;uniform vec2 px;uniform float hurt;
+    float z(vec2 o){float n=.3,f=220.,v=texture2D(d,u+o*px).x*2.-1.;return 2.*n*f/(f+n-v*(f-n));}
+    void main(){vec3 k=texture2D(c,u).rgb;float m=z(vec2(0.));
+      float e=max(z(vec2(1.,0.))+z(vec2(-1.,0.)),z(vec2(0.,1.))+z(vec2(0.,-1.)))-2.*m;
+      float ink=step(.05*m+.12,e)*smoothstep(48.,14.,m);
+      k=k/(1.+max(max(k.r,k.g),k.b)*.22)*1.12;k=mix(k,vec3(.042,.017,.065),ink*.85);
+      vec2 q=u-.5;k=mix(k,vec3(.75,.06,.08),hurt*smoothstep(.2,.75,length(q)));
+      gl_FragColor=vec4(pow(clamp(k,0.,1.),vec3(1./2.2)),1.);}` });
+const quadS = new T.Scene(), quadC = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); quadS.add(new T.Mesh(new T.PlaneGeometry(2, 2), post));
+function size() { const w = innerWidth, h = innerHeight, s = Math.max(2, Math.round(h / 270)), W = Math.ceil(w / s), H = Math.ceil(h / s); R.setSize(W, H, false); rt.setSize(W, H); post.uniforms.px.value.set(1 / W, 1 / H); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+addEventListener('resize', size); size();
+
+/* Input. Click runs the set string. R plus the direction held picks a heavy; 1 to 5 pick one outright. */
+const NUM = ['leftH', 'rightH', 'thrustH', 'riseH', 'downH'];
+const keys = new Set(), press = {}; let holding = false, guard = false, yaw = 0, pitch = .3, looked = 0, stick = { x: 0, y: 0 }, pad = {};
+const k = c => keys.has(c) ? 1 : 0, axes = () => { let x = k('KeyD') - k('KeyA') + stick.x, y = k('KeyW') - k('KeyS') + stick.y; const l = Math.hypot(x, y); return l > 1 ? [x / l, y / l] : [x, y]; };
+const picked = () => { const [x, y] = axes(); return Math.hypot(x, y) < .3 ? 'downH' : Math.abs(x) >= Math.abs(y) ? (x < 0 ? 'leftH' : 'rightH') : y > 0 ? 'thrustH' : 'riseH'; };
+const down = () => { snd.start(); holding = true; press.slash = true; }, heavy = id => { snd.start(); press.heavy = id || picked(); }, up = () => holding = false, parry = () => { snd.start(); guard = true; press.parry = true; };
+addEventListener('keydown', e => {
+  if (e.repeat || e.metaKey || e.ctrlKey) return; snd.start(); keys.add(e.code);
+  if (e.code === 'KeyJ') down(); if (/^Digit[1-5]$/.test(e.code)) heavy(NUM[e.code[5] - 1]); if (e.code === 'KeyR') heavy(); if (e.code === 'KeyF') parry(); if (e.code === 'KeyQ') press.dodge = true; if (e.code === 'Space') press.jump = true;
+  if (e.code === 'KeyG') spawn(1); if (e.code === 'KeyB') spawn(1.75); if (e.code === 'KeyP') peace(); if (e.code === 'KeyX') clear(); if (/Arrow|Space/.test(e.code)) e.preventDefault(); });
+addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'KeyJ') up(); if (e.code === 'KeyF') guard = false; });
+addEventListener('blur', () => { keys.clear(); holding = guard = false; }); addEventListener('contextmenu', e => e.preventDefault());
+const look = (x, y) => { yaw -= x; pitch = clamp(pitch + y, .02, 1.1); looked = 1.5; }, touches = {};
+cv.addEventListener('pointerdown', e => { if (!document.pointerLockElement) try { cv.setPointerCapture(e.pointerId); } catch {} // capture throws under pointer lock
+  if (e.pointerType !== 'mouse') { document.body.classList.add('t'); touches[e.pointerId] = { x: e.clientX, y: e.clientY, move: e.clientX < innerWidth / 2 }; return; }
+  if (!document.pointerLockElement) try { cv.requestPointerLock?.()?.catch?.(() => {}); } catch {} });
+// with two buttons down only mousedown and mouseup report the second one
+cv.addEventListener('mousedown', e => { if (document.body.classList.contains('t')) return; if (e.button === 0) down(); if (e.button === 2) parry(); });
+addEventListener('mouseup', e => { if (e.button === 0) up(); if (e.button === 2) guard = false; });
+cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') return look(e.movementX * .0028, e.movementY * .002);
+  const t = touches[e.pointerId]; if (!t) return; if (t.move) stick = { x: clamp((e.clientX - t.x) / 50, -1, 1), y: clamp((t.y - e.clientY) / 50, -1, 1) }; else { look((e.clientX - t.x) * .007, (e.clientY - t.y) * .005); t.x = e.clientX; t.y = e.clientY; } });
+for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => { if (touches[e.pointerId]?.move) stick = { x: 0, y: 0 }; delete touches[e.pointerId]; });
+const btn = (id, a, b) => { $(id).onpointerdown = e => { e.preventDefault(); a(); }; $(id).onpointerup = $(id).onpointercancel = b || null; };
+btn('bA', () => down(), up); btn('bH', () => heavy()); btn('bP', parry, () => guard = false); btn('bD', () => press.dodge = true); btn('bJ', () => press.jump = true); if (matchMedia('(pointer:coarse)').matches) document.body.classList.add('t');
+function gamepad() { const p = navigator.getGamepads?.()?.find?.(Boolean); if (!p) return; const dz = v => Math.abs(v) < .18 ? 0 : v, b = i => p.buttons[i]?.pressed, on = (n, i, f, g) => { if (b(i) && !pad[n]) f(); if (!b(i) && pad[n]) g?.(); pad[n] = b(i); }; stick = { x: dz(p.axes[0]), y: -dz(p.axes[1]) }; if (dz(p.axes[2]) || dz(p.axes[3])) look(dz(p.axes[2]) * .045, dz(p.axes[3]) * .03);
+  on('a', 2, () => down(), up); on('h', 3, () => heavy()); on('p', 4, parry, () => guard = false); on('d', 1, () => press.dodge = true); on('j', 0, () => press.jump = true); pad.sprint = b(10) || b(6); }
+
+/* The sandbox */
+let stop = 0, shake = 0, golems = [], hurtFx = 0, clock = 0, sprintCam = 0, punch = 0, tilt = 0, focus = null;
+$('hp').innerHTML = '<i></i>'.repeat(hero.max); const ui = () => { [...$('hp').children].forEach((e, i) => e.className = i < hero.hp ? '' : 'off'); $('hp').ariaLabel = `Health ${Math.max(0, hero.hp)} of ${hero.max}`; };
+function spawn(s = 1, at) { if (golems.length >= 8) return; let x, z, n = 0; do { const a = yaw + rnd(-.8, .8), r = rnd(9, 14); [x, z] = at || [hero.pos.x + Math.sin(a) * r, hero.pos.z + Math.cos(a) * r]; if (Math.hypot(x, z) > 40) { x *= .5; z *= .5; } } while (!at && ++n < 20 && solids.some(o => Math.hypot(o.x - x, o.z - z) < o.r + 2)); const g = new Golem(scene, x, z, s); if (!at) g.go('waking'); golems.push(g); return g; }
+function peace() { G.fight = !G.fight; snd.play(G.fight ? 'wake' : 'block'); }
+function clear() { golems.forEach(g => g.dispose()); golems = []; }
+const G = {
+  fight: true, ui, get golems() { return golems; }, sound: (n, a) => snd.play(n, a), trail: (a, b, h) => fx.trail(a, b, h),
+  dust: (p, n) => fx.burst('puffs', p, n, 2.4, .24, .6, [0xf7cfa4, 0xffe3c2]), attackers: () => golems.filter(g => g.busy).length,
+  nearest(max) { let best = null, bs = 1e9; for (const g of golems) { if (g.state === 'dead') continue; const d = g.pos.distanceTo(hero.pos) - g.r, a = Math.abs(angDiff(hero.face, Math.atan2(g.pos.x - hero.pos.x, g.pos.z - hero.pos.z))), s = d + a * 1.2; if (d < max && s < bs) { bs = s; best = g; } } return best; },
+  cut(b, t, m, h) { for (const g of golems) { if (h.hits.has(g) || g.state === 'dead') continue; for (let i = 0; i <= 1; i += .25) { const p = b.clone().lerp(t, i); if (Math.hypot(p.x - g.pos.x, p.z - g.pos.z) < g.r + .12 && p.y < g.pos.y + 3.2 * g.s) { h.hits.add(g); if (g.hit(m, h.pos, h.boost, G)) G.impact(p, m, g, h.boost); break; } } } },
+  thud(p) { snd.play('step'); shake = Math.max(shake, .16); fx.ring(p, 1.7, 0xffe3c2); },
+  /** The string's one shared hit shape: a wedge in front of the cat. */
+  arc(m, h) { for (const g of golems) { if (h.hits.has(g) || g.state === 'dead') continue; const dx = g.pos.x - h.pos.x, dz = g.pos.z - h.pos.z, d = Math.hypot(dx, dz) || .1; if (d - g.r > m.range || Math.abs(angDiff(h.face, Math.atan2(dx, dz))) > m.arc || h.y > 3.2 * g.s) continue;
+    h.hits.add(g); if (g.hit(m, h.pos, h.boost, G)) G.impact(V(g.pos.x - dx / d * g.r, h.pos.y + h.y + .85, g.pos.z - dz / d * g.r), m, g, h.boost); } },
+  impact(p, m, g, boost = 1) { focus = g; punch = Math.max(punch, 2 + m.dmg * boost * 2.2); stop = Math.max(stop, m.stop * (boost > 1 ? 1.5 : 1)); shake = Math.max(shake, .08 + m.dmg * .06); snd.play('clink'); fx.burst('shards', p, 4 + m.dmg * 4 | 0, 6, .16, 1.1, [g.boss ? 0x2a7d86 : C.clay, C.clayDark, C.glaze]); fx.burst('sparks', p, 8 * boost, 8, .1, .3, [C.scarf, C.ember, 0xffffff]); if (boost > 1) fx.ring(p, 2, C.scarf); },
+  land(h, m) { const p = V(Math.sin(h.face), 0, Math.cos(h.face)).multiplyScalar(m.dive ? .8 : 1.7).add(h.pos); p.y = height(p.x, p.z) + .1; G.dust(p, 12); shake = Math.max(shake, .36); snd.play('boom'); fx.ring(p, m.slam, C.scarf); for (const g of golems) if (!h.hits.has(g) && g.state !== 'dead' && g.pos.distanceTo(p) < m.slam + g.r * .5) { h.hits.add(g); const q = g.pos.clone(); q.y += 1; if (g.hit({ ...m, dmg: 2, heavy: 0 }, h.pos, h.boost, G)) G.impact(q, m, g); } },
+  shock(g, p, r, n) { p.y = height(p.x, p.z); snd.play('boom'); fx.ring(p, r, C.ember); G.dust(p, 12); fx.burst('shards', p, 8, 5, .14, .8, [0xc97a5a, 0xf2b98a]); shake = Math.max(shake, .38 * clamp(1.6 - hero.pos.distanceTo(p) / 14)); if (hero.pos.distanceTo(p) < r + .2) G.strike(g, n, 5, .7); },
+  /** One blow on the hero. Returns true once the blow is spent. */
+  strike(g, dmg, post, clear, unblockable) {
+    if (hero.y > clear) return false; const r = hero.take(g.pos, dmg, post, unblockable), at = V(Math.sin(hero.face), .75, Math.cos(hero.face)).add(hero.pos); if (r === 'miss') return !!unblockable; focus = g; // a rush that has been dodged once is spent
+    if (r === 'parry') { g.parried(G); snd.play('parry'); stop = .13; shake = .2; fx.burst('sparks', at, 26, 11, .12, .4, [0xffffff, C.glaze, C.scarf]); fx.ring(hero.pos, 2.6, C.glaze); }
+    else if (r === 'block') { snd.play('block'); stop = .05; shake = .22; fx.burst('sparks', at, 8, 6, .09, .3, [C.scarf, C.ember]); }
+    else { if (r === 'broke') snd.play('crack'); else snd.play('hurt'); stop = .09; shake = .45; hurtFx = 1; ui(); } return true; },
+  step(g, d) { snd.play('step'); if (d < 12) shake = Math.max(shake, .05 * g.s); const p = g.pos.clone(); p.y += .1; G.dust(p, 2); },
+  killed(g) { const p = g.pos.clone(); p.y += 1.4; stop = g.boss ? .3 : .16; shake = .6; snd.play('shatter'); fx.burst('shards', p, 36, 9, .24, 1.6, [C.clay, C.clayDark, C.glaze]); fx.burst('sparks', p, 26, 9, .14, .7, [C.scarf, C.ember]); G.dust(p, 14); },
+};
+[[0, 15], [-18, 6], [19, 8]].forEach(p => spawn(1, p)); ui(); cv.focus();
+
+const camP = V(0, 4, -8), camT = V(0, 1, 2);
+function tick(real) {
+  gamepad(); clock += real; const slow = stop > 0 ? .04 : 1; stop -= real; const dt = real * slow, [mx, my] = axes();
+  yaw += (k('ArrowLeft') - k('ArrowRight')) * 2.4 * real; pitch = clamp(pitch + (k('ArrowDown') - k('ArrowUp')) * real, .02, 1.1); looked -= real; if (looked < 0 && hero.state === 'move') yaw -= mx * .75 * real;
+  const touchRun = Object.values(touches).some(t => t.move) && Math.hypot(stick.x, stick.y) > .98;
+  const inp = { x: Math.sin(yaw) * my - Math.cos(yaw) * mx, z: Math.cos(yaw) * my + Math.sin(yaw) * mx, yaw, sprint: !!(k('ShiftLeft') || k('ShiftRight') || pad.sprint || touchRun), held: holding, guard, ...press }; for (const n in press) delete press[n];
+  hero.update(dt, inp, G); golems.forEach(g => g.update(dt, hero, G)); golems = golems.filter(g => !g.gone); fx.update(dt, real); uniforms.time.value = clock; uniforms.hero.value.copy(hero.pos);
+  $('post').style.width = clamp(hero.post / hero.postMax) * 100 + '%';
+  if (focus && (focus.state === 'dead' || focus.pos.distanceTo(hero.pos) > 18)) focus = null; const f = focus || G.nearest(9); $('foe').style.visibility = f ? 'visible' : 'hidden'; if (f) { $('fh').style.width = clamp(f.hp / f.max) * 100 + '%'; $('fp').style.width = clamp(f.state === 'stagger' ? 1 : f.post / f.postMax) * 100 + '%'; }
+  // the faster the cat runs, the further back and lower the camera hangs
+  const tg = G.nearest(7), foc = hero.pos.clone(), sp = Math.hypot(hero.vel.x, hero.vel.z); if (tg) foc.lerp(tg.pos, .2); foc.y = hero.pos.y + .85 + hero.y * .6; sprintCam = damp(sprintCam, hero.state === 'move' && inp.sprint ? clamp((sp - 6) / 4) : 0, 2.5, real);
+  camT.lerp(foc, 1 - Math.exp(-9 * real)); const D = (tg?.boss ? 9 : 6) + sprintCam * 2.2, py = Math.max(.02, pitch - sprintCam * .1), cp = V(camT.x - Math.sin(yaw) * Math.cos(py) * D, camT.y + Math.sin(py) * D, camT.z - Math.cos(yaw) * Math.cos(py) * D); cp.y = Math.max(cp.y, height(cp.x, cp.z) + .5); camP.lerp(cp, 1 - Math.exp(-16 * real));
+  punch = damp(punch, 0, 9, real); const fov = 52 + sprintCam * 9 - Math.min(punch, 12); // the lens jumps in on a hit and the frame leans with the swing
+  tilt = damp(tilt, hero.state === 'swing' ? hero.pose[5] * .09 : 0, 10, real); if (Math.abs(cam.fov - fov) > .05) { cam.fov = fov; cam.updateProjectionMatrix(); }
+  shake = damp(shake, 0, 8, real); cam.position.copy(camP).add(V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(shake * .35)); cam.lookAt(camT); cam.rotateZ(tilt);
+  world.sky.position.copy(cam.position); world.sun.target.position.copy(hero.pos); world.sun.position.copy(hero.pos).add(V(-22, 24, 20)); hurtFx = damp(hurtFx, 0, 4, real); post.uniforms.hurt.value = hurtFx * .7;
+}
+function draw() { R.setRenderTarget(rt); R.render(scene, cam); R.setRenderTarget(null); R.render(quadS, quadC); }
+let last = 0, manual = false;
+R.setAnimationLoop(t => { if (manual) return; const dt = clamp((t - last) / 1000, 0, .04); last = t; tick(dt); draw(); });
+if (location.hostname === 'localhost') window.kiln = { hero, G, press, spawn, look: (y, p) => { yaw = y; pitch = p ?? pitch; }, hold: v => { holding = v; }, guard: v => { guard = v; if (v) press.parry = true; }, clear, sim(n, dt = 1 / 60) { manual = true; for (let i = 0; i < n; i++) tick(dt); }, step(n, dt) { this.sim(n, dt); draw(); } };

@@ -1,0 +1,41 @@
+# Kilnfall
+
+A sword-fighting sandbox in chunky pixels. You are a small cat with a sword in its teeth. The pots have got up and walked.
+
+    npm run dev
+
+Then open http://localhost:5173. There is no build step and nothing to install: it needs Python 3 for the local server, and three.js is in `vendor/`. There is no text in the game, so the controls are here.
+
+## Controls
+
+| | |
+|---|---|
+| Move, run | WASD, Shift |
+| Slash | click or J: a set string of five. Hold to keep going |
+| Heavy | R, or R with W, A, S or D. Keys 1 to 5 pick one directly |
+| Parry, block | right click or F. Tap to parry, hold to block |
+| Dodge | Q. While running it is a slide; it also works once in the air |
+| Jump | Space, again in the air, or off a kiln |
+| Camera | mouse, or arrow keys |
+| Sandbox | G adds a golem, B adds a giant, X clears them, P makes them stop or start fighting |
+
+There are gamepad and touch controls too.
+
+## Rules of the fight
+
+- **String:** all five slashes share one timing, reach and arc. The fifth hits twice as hard.
+- **Heavies** (R with a direction): left whirl (A), right whirl (D), pounce (W), backflip (S), front-flip slam (none). In the air, R dives.
+- **Parry:** a golem's eyes flash white just before a blow lands. Parry within 0.2 s and your next slash hits double. Hasty presses shrink the window to 0.13 s, 0.07 s, then nothing; half a second's calm or a clean parry restores it.
+- **Posture** (yellow bar): blocking fills yours, and a full bar leaves you open for 1.2 s. A parry can never break you. It drains after 1 s without a blow, twice as fast while you hold block, and more slowly the more hurt you are. It does not drain while you attack, run or dodge.
+- **Golem posture:** slashes, heavies and parries fill it. A broken golem is open for 2.4 s, and heavies do 2.5 times the damage. Miss the chance and it gets up still shaken.
+- **Dodge:** 0.5 s long, and safe for the first 0.4 s.
+- **Feint:** parry during your own wind-up.
+- **Teal eyes:** a rush that cannot be blocked. Dodge or jump.
+
+## Tuning
+
+- `RULES`, `STRING` and `MOVES` in `src/hero.js`: defence timings, the five-slash string, the heavies.
+- `Golem.update` in `src/golem.js`: attacks and wind-ups.
+- `C` in `src/util.js`: colours. The outline shader is in `src/main.js`.
+
+`.mcp.json` registers the REA reverse-engineering server for Claude Code. The game does not use it.

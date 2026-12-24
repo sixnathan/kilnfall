@@ -1,0 +1,44 @@
+import * as T from 'three';
+import { V, C, mat, facet, rnd } from './util.js';
+import { height } from './world.js';
+class Pool {
+  constructor(scene, geo, m, n, grav, bounce) { this.n = n; this.i = 0; this.grav = grav; this.bounce = bounce; this.m = new T.InstancedMesh(facet(geo), m, n); this.m.frustumCulled = false; this.o = new T.Object3D(); this.c = new T.Color(); scene.add(this.m);
+    this.a = Array.from({ length: n }, () => ({ p: V(), v: V(), r: V(), t: 0, d: 1, s: 0 })); for (let i = 0; i < n; i++) this.m.setColorAt(i, this.c.set(0xffffff)); }
+  add(p, v, s, d, col) { const i = this.i = (this.i + 1) % this.n, a = this.a[i]; a.p.copy(p); a.v.copy(v); a.s = s; a.t = 0; a.d = d; a.r.set(rnd(6), rnd(6), rnd(6)); this.m.setColorAt(i, this.c.set(col)); this.m.instanceColor.needsUpdate = true; }
+  update(dt) { this.a.forEach((a, i) => { a.t += dt; const k = a.t / a.d; if (k < 1) { a.v.y -= this.grav * dt; a.p.addScaledVector(a.v, dt); if (this.bounce) { const f = height(a.p.x, a.p.z) + .05; if (a.p.y < f) { a.p.y = f; a.v.y *= -.4; a.v.x *= .6; a.v.z *= .6; } } else a.v.multiplyScalar(Math.exp(-3 * dt)); }
+    this.o.position.copy(a.p); this.o.rotation.set(a.r.x + a.t * 5, a.r.y, a.r.z + a.t * 4); this.o.scale.setScalar(k < 1 ? a.s * (1 - k * k) : 0); this.o.updateMatrix(); this.m.setMatrixAt(i, this.o.matrix); }); this.m.instanceMatrix.needsUpdate = true; }
+}
+const N = 90;
+export class FX {
+  constructor(scene) {
+    this.shards = new Pool(scene, new T.TetrahedronGeometry(1), mat(0xffffff), 180, 20, true); this.puffs = new Pool(scene, new T.IcosahedronGeometry(1, 0), mat(0xffffff), 90, -.6, false); this.sparks = new Pool(scene, new T.OctahedronGeometry(1), new T.MeshBasicMaterial(), 90, 9, false);
+    this.pts = []; const g = this.g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(N * 6), 3)); g.setAttribute('color', new T.BufferAttribute(new Float32Array(N * 8), 4));
+    const ix = []; for (let i = 0; i < N - 1; i++) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } g.setIndex(ix);
+    this.ribbon = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, side: T.DoubleSide, depthWrite: false })); this.ribbon.frustumCulled = false; scene.add(this.ribbon);
+    this.rings = Array.from({ length: 4 }, () => { const m = new T.Mesh(new T.RingGeometry(.82, 1, 28).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide })); m.visible = false; scene.add(m); return { m, t: 9, r: 1 }; });
+  }
+  trail(b, t, heavy) { this.pts.push({ b: b.clone().lerp(t, .1), t: t.clone(), age: 0, heavy }); if (this.pts.length > N) this.pts.shift(); }
+  ring(p, r, col) { const k = this.rings.reduce((a, b) => a.t > b.t ? a : b); k.t = 0; k.r = r; k.m.position.copy(p); k.m.position.y = height(p.x, p.z) + .15; k.m.material.color.set(col); }
+  burst(pool, p, n, sp, s, d, cols) { for (let i = 0; i < n; i++) this[pool].add(p, V(rnd(-1, 1), rnd(.1, 1.3), rnd(-1, 1)).multiplyScalar(sp * rnd(.4, 1)), s * rnd(.5, 1.2), d * rnd(.6, 1.2), cols[i % cols.length]); }
+  update(dt, real) {
+    this.shards.update(dt); this.puffs.update(dt); this.sparks.update(dt);
+    this.pts.forEach(p => p.age += real); this.pts = this.pts.filter(p => p.age < .24);
+    const P = this.g.attributes.position, K = this.g.attributes.color, n = this.pts.length;
+    this.pts.forEach((p, i) => { const k = 1 - p.age / .24; const b = p.b.clone().lerp(p.t, 1 - k); P.setXYZ(i * 2, b.x, b.y, b.z); P.setXYZ(i * 2 + 1, p.t.x, p.t.y, p.t.z); const y = p.heavy > 1 ? .5 : .85; K.setXYZW(i * 2, 1, y * .55, .2, k * .55); K.setXYZW(i * 2 + 1, 1, y, y * .7, k); });
+    P.needsUpdate = K.needsUpdate = true; this.g.setDrawRange(0, Math.max(0, n - 1) * 6);
+    for (const r of this.rings) { r.t += dt; const k = r.t / .38; r.m.visible = k < 1; if (k < 1) { const s = r.r * (1 - (1 - k) ** 3); r.m.scale.set(s, 1, s); r.m.material.opacity = 1 - k; } }
+  }
+}
+/** Every sound is made here from noise and oscillators; there are no samples. */
+export class Sound {
+  start() { if (this.x) return this.x.resume(); const A = window.AudioContext || window.webkitAudioContext; if (!A) return; const x = this.x = new A(); this.out = x.createGain(); this.out.gain.value = .5; this.out.connect(x.destination);
+    const b = this.nb = x.createBuffer(1, x.sampleRate * 2, x.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.noise(9e4, 260, 260, .035, true); }
+  noise(dur, f0, f1, vol, loop) { const x = this.x, t = x.currentTime, s = x.createBufferSource(), f = x.createBiquadFilter(), g = x.createGain(); s.buffer = this.nb; s.loop = !!loop; f.type = 'bandpass'; f.Q.value = 1.1; f.frequency.setValueAtTime(f0, t); if (!loop) f.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(loop ? vol : .001, t); if (!loop) { g.gain.linearRampToValueAtTime(vol, t + dur * .25); g.gain.exponentialRampToValueAtTime(.001, t + dur); } s.connect(f).connect(g).connect(this.out); s.start(t, rnd(1)); if (!loop) s.stop(t + dur); }
+  tone(type, f0, f1, dur, vol, at = 0) { const x = this.x, t = x.currentTime + at, o = x.createOscillator(), g = x.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); o.connect(g).connect(this.out); o.start(t); o.stop(t + dur); }
+  play(n, k = 0) { if (!this.x) return; const N = (...a) => this.noise(...a), O = (...a) => this.tone(...a), r = rnd(.92, 1.08);
+    ({ swing: () => N(.22, 700 + k * 150, 2400 - k * 500, .5), leap: () => N(.45, 300, 1900, .5), jump: () => N(.16, 500, 1500, .25), parry: () => { O('triangle', 1850, 1750, .5, .4); O('sine', 2790, 2700, .7, .25); O('square', 620, 300, .08, .15); N(.07, 5000, 2500, .9); }, block: () => { O('triangle', 420 * r, 260, .16, .4); N(.1, 1400, 500, .7); }, roll: () => N(.3, 900, 250, .35),
+      clink: () => { O('triangle', 1250 * r, 900 * r, .16, .3); O('sine', 2130 * r, 1900 * r, .1, .16); N(.09, 3000, 900, .8); O('sine', 170, 70, .13, .6); },
+      crack: () => { N(.35, 2600, 300, .9); O('triangle', 620, 180, .3, .35); }, boom: () => { O('sine', 120, 34, .5, 1); N(.4, 420, 70, 1.2); }, step: () => O('sine', 75, 38, .16, .35),
+      wake: () => { O('sawtooth', 48, 82, .9, .16); N(.9, 200, 700, .3); }, groan: () => O('sawtooth', 92 * r, 58, .5, .13), hurt: () => { O('square', 330, 95, .22, .18); N(.15, 1200, 300, .6); },
+      shatter: () => { for (let i = 0; i < 7; i++) O('triangle', rnd(700, 2300), rnd(400, 900), rnd(.1, .3), .16, i * .045); N(.6, 3200, 260, 1); O('sine', 140, 36, .5, .8); } })[n]?.(); }
+}
