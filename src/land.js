@@ -17,14 +17,16 @@ export function height(x, z) {
 }
 export const wet = p => Math.hypot(p.x - POND.x, p.z - POND.z) < POND.r - .6 && p.y < POND.water;
 
-export const solids = []; // round things: { x, z, r, top }. With no top they go up for ever. A neck is where a kiln narrows
+export const solids = []; // round things: { x, z, r, top }. With no top they go up for ever; climb: true can be climbed; lid is the radius to stand on. A neck is where a kiln narrows
 export const decks = []; // flat spans: { x, z, w, d, top }. You pass under them and land on them
+/** How thick a solid is at height y. Kilns narrow as they rise. */
+export function wide(s, y) { if (!s.prof) return s.r; const h = (y - s.y) / s.s, P = s.prof; let i = 0; while (i < P.length - 2 && h > P[i + 1][1]) i++; const [r0, h0] = P[i], [r1, h1] = P[i + 1]; return s.s * lerp(r0, r1, clamp((h - h0) / ((h1 - h0) || 1))); }
 const STEP = .36; // as high as the cat climbs without jumping
 
 /** The highest thing at this spot that is not above y. */
 export function floor(x, z, y) {
   let f = height(x, z);
-  for (const s of solids) if (s.top <= y && s.top > f && Math.hypot(x - s.x, z - s.z) < s.r) f = s.top;
+  for (const s of solids) if (s.top <= y && s.top > f && Math.hypot(x - s.x, z - s.z) < (s.lid ?? s.r)) f = s.top;
   for (const k of decks) if (k.top <= y && k.top > f && Math.abs(x - k.x) < k.w / 2 && Math.abs(z - k.z) < k.d / 2) f = k.top;
   return f;
 }
@@ -32,8 +34,8 @@ export const footing = (x, z, y) => floor(x, z, y + STEP);
 /** Push a circle at height y out of whatever stands there, and in from the rim. Returns the wall's normal if it touched one. */
 export function collide(p, r, y = p.y) {
   let n = null;
-  for (const s of solids) { if (y >= s.top - STEP) continue; const dx = p.x - s.x, dz = p.z - s.z, d = Math.hypot(dx, dz) || .01, m = s.r + r;
-    if (d < m) { n = { x: dx / d, z: dz / d, top: s.top ?? 99 }; p.x = s.x + dx / d * m; p.z = s.z + dz / d * m; } }
+  for (const s of solids) { if (y >= s.top - STEP) continue; const dx = p.x - s.x, dz = p.z - s.z, d = Math.hypot(dx, dz) || .01, m = wide(s, y) + r;
+    if (d < m) { n = { x: dx / d, z: dz / d, top: s.top ?? 99, s }; p.x = s.x + dx / d * m; p.z = s.z + dz / d * m; } }
   const d = Math.hypot(p.x, p.z); if (d > RADIUS - 1) { p.x *= (RADIUS - 1) / d; p.z *= (RADIUS - 1) / d; }
   return n;
 }

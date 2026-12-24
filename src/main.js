@@ -1,10 +1,11 @@
 import * as T from 'three';
 import { V, C, clamp, damp, spring, angDiff, rnd } from './util.js';
 import { build, uniforms } from './world.js';
-import { height, floor, solids, sight, wet, POND } from './land.js';
+import { height, floor, solids, sight, wet, wide, POND } from './land.js';
 import { Hero } from './hero.js';
 import { Golem } from './golem.js';
 import { FX, Sound } from './fx.js';
+import { props, RAW } from './cleave.js';
 const $ = i => document.getElementById(i), cv = $('c');
 const R = new T.WebGLRenderer({ canvas: cv, antialias: false }); R.setPixelRatio(1); R.shadowMap.enabled = true; R.shadowMap.type = T.BasicShadowMap;
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(52, 1, .3, 220), world = build(scene), hero = new Hero(scene), fx = new FX(scene), snd = new Sound();
@@ -72,11 +73,30 @@ const G = {
   scar(h, at, long) { const p = V(Math.sin(h.face), 0, Math.cos(h.face)).multiplyScalar(at).add(h.pos); if (!wet(p)) fx.scar(p, h.face, long); },
   mow(test) { const cut = world.mow(clock, hero.pos, test); cut.forEach((p, i) => { if (i < 14) fx.burst('shards', p, 1, 4, .11, .9, [0x2f8f8c, 0x59b7a2]); }); if (cut.length) snd.play('mow'); },
   /** The string's one shared hit shape: a wedge in front of the cat. */
+  plane: { n: V(.2, .95, 0).normalize(), dir: V(0, 0, 1) },
+  /** Called all along every stroke with where the blade is and where its tip was: this is what cuts the world. */
+  edge(b, t, was, m, h, live) {
+    if (!was) return; const mv = t.clone().sub(was); if (mv.lengthSq() < 1e-4) return; const n = t.clone().sub(b).cross(mv); if (n.lengthSq() < 1e-7) return; n.normalize();
+    const away = V(Math.sin(h.face), 0, Math.cos(h.face)), dir = mv.setY(0); if (dir.lengthSq() > 1e-6) dir.normalize(); dir.multiplyScalar(1).addScaledVector(away, .5).normalize(); G.plane = { n, dir }; if (!live) return; b = b.clone().addScaledVector(t.clone().sub(b), -.5); // from the teeth outwards, so nothing pressed close is missed
+    const ux = t.x - b.x, uz = t.z - b.z, l = ux * ux + uz * uz || 1, near = o => { const i = clamp(((o.x - b.x) * ux + (o.z - b.z) * uz) / l); return [Math.hypot(b.x + ux * i - o.x, b.z + uz * i - o.z), b.y + (t.y - b.y) * i]; };
+    for (const k of props) { if (h.cuts.has(k) || Math.abs(k.x - b.x) > 5 || Math.abs(k.z - b.z) > 5 || k.top - k.y < .8 && !k.hard || k.top < k.y) continue; const [d, y] = near(k); if (d > k.r + .18 || y < k.y - .2 || y > k.top + .15) continue; h.cuts.add(k);
+      const p = V(k.x, y, k.z).addScaledVector(away, -k.r); if (k.hard && !m.heavy && !m.last) { G.chip(p, k.parts[0].material.color); continue; } // a boulder takes a heavy, or the end of the string
+      if (k.leaf !== undefined) fx.burst('shards', V(k.x, k.top + 1, k.z), 16, 5, .14, 1.4, [k.leaf, 0x59b7a2]); world.cleaver.cut(k, y, n, dir, clock); snd.play('cleave'); if (k.r > .2) snd.play('clink'); stop = Math.max(stop, k.hard ? .11 : k.r > .2 ? .06 : .02); punch = Math.max(punch, k.hard ? 6 : 3); shake = Math.max(shake, k.hard ? .3 : .14); fx.burst('shards', p, k.hard ? 16 : 8, 5, .12, .9, [k.cap.color.getHex(), k.parts[0]?.material?.color?.getHex() ?? k.cap.color.getHex()]); }
+    for (const s of solids) { if (s.r < .7 || h.cuts.has(s) || props.some(k => k.solid === s) || Math.abs(s.x - b.x) > s.r + 3) continue; const y = (b.y + t.y) / 2, [d, q] = near(s); if (q > (s.top ?? 99) || d > wide(s, y) + .05) continue; h.cuts.add(s); const e = V(b.x - s.x, 0, b.z - s.z).normalize().multiplyScalar(wide(s, y)); G.chip(V(s.x + e.x, y, s.z + e.z), new T.Color(0xb04a4a)); }
+  },
+  chip(p, col) { snd.play('clink'); fx.burst('sparks', p, 7, 7, .07, .25, [C.apricot, C.ember]); fx.burst('shards', p, 7, 5, .12, .9, [col.getHex()]); shake = Math.max(shake, .12); },
+  /** A golem that has had enough falls in two. */
+  split(g) { const s = g.s, P = g.pos.clone(); P.y += clamp(1.25, .8, 1.9) * s; world.cleaver.halves([g.g], P, G.plane.n, G.plane.dir, RAW.ember, 1.15); snd.play('cleave'); },
+  thump(p, v) { snd.play('step'); G.dust(p, 4); shake = Math.max(shake, Math.min(.2, v * .02)); },
+  /** A tree or pillar comes down, on whoever is under it. */
+  felled(a, dir, tall, far) { snd.play('boom'); snd.play('crack'); shake = Math.max(shake, .4 * clamp(1.4 - hero.pos.distanceTo(far) / 20)); for (let i = .4; i <= 1; i += .2) { const p = a.clone().addScaledVector(dir, tall * i); p.y = height(p.x, p.z) + .1; G.dust(p, 5); }
+    const under = (x, z, r) => { const dx = x - a.x, dz = z - a.z, t = clamp(dx * dir.x + dz * dir.z, 0, tall); return Math.hypot(dx - dir.x * t, dz - dir.z * t) < r; }; for (const q of world.pots) if (!q.gone && under(q.x, q.z, 1)) G.smash(q);
+    for (const g of golems) if (g.state !== 'dead' && under(g.pos.x, g.pos.z, g.r + .7)) { const m = { dmg: 6, post: 8, push: 4, side: 0, stop: .12 }, p = g.pos.clone(); p.y += 1.6 * g.s; if (g.hit(m, a, 1, G)) G.impact(p, m, g); } },
   arc(m, h) { if (!h.landed && h.y < .8) G.mow((x, z) => { const dx = x - h.pos.x, dz = z - h.pos.z; return Math.hypot(dx, dz) < m.range + .3 && Math.abs(angDiff(h.face, Math.atan2(dx, dz))) < m.arc; }); for (const q of world.pots) if (!q.gone) { const dx = q.x - h.pos.x, dz = q.z - h.pos.z, d = Math.hypot(dx, dz); if (d - q.r < m.range && Math.abs(angDiff(h.face, Math.atan2(dx, dz))) < m.arc && Math.abs(q.y - h.pos.y - h.y) < 1.8) G.smash(q); } for (const g of golems) { if (h.hits.has(g) || g.state === 'dead') continue; const dx = g.pos.x - h.pos.x, dz = g.pos.z - h.pos.z, d = Math.hypot(dx, dz) || .1; if (d - g.r > m.range || Math.abs(angDiff(h.face, Math.atan2(dx, dz))) > m.arc || h.over(g) > 3.2 * g.s) continue;
     h.hits.add(g); if (g.hit(m, h.pos, h.boost, G)) G.impact(V(g.pos.x - dx / d * g.r, h.pos.y + h.y + .85, g.pos.z - dz / d * g.r), m, g, h.boost); } },
   impact(p, m, g, boost = 1) { focus = g; punch = Math.max(punch, 2 + m.dmg * boost * 2.2); stop = Math.max(stop, m.stop * (boost > 1 ? 1.5 : 1)); shake = Math.max(shake, .08 + m.dmg * .06); snd.play('clink'); if (m.dmg * boost > 3) snd.play('boom'); kick.z.v += 3 + m.dmg * boost * .8; kick.x.v += (m.side || 0) * -3; fx.burst('shards', p, 4 + m.dmg * 4 | 0, 6, .16, 1.1, [g.boss ? 0x2a7d86 : C.clay, C.clayDark, C.glaze]); fx.burst('sparks', p, 5 * boost, 6, .07, .22, [C.apricot, C.ember]); if (boost > 1) fx.ring(p, 2, C.scarf); },
   land(h, m) { const p = V(Math.sin(h.face), 0, Math.cos(h.face)).multiplyScalar(m.dive ? .8 : 1.7).add(h.pos); p.y = floor(p.x, p.z, h.pos.y + .5) + .1; G.dust(p, 12); shake = Math.max(shake, .36); snd.play('boom'); fx.ring(p, m.slam, C.scarf); G.scar(h, m.dive ? .8 : 1.7, 2.1); for (const g of golems) if (!h.hits.has(g) && g.state !== 'dead' && g.pos.distanceTo(p) < m.slam + g.r * .5) { h.hits.add(g); const q = g.pos.clone(); q.y += 1; if (g.hit({ ...m, dmg: 2, heavy: 0 }, h.pos, h.boost, G)) G.impact(q, m, g); } },
-  smash(q) { q.gone = clock + 25; q.solid.top = -99; q.o.visible = false; const p = V(q.x, q.y + q.r, q.z); snd.play('pot'); fx.burst('shards', p, 11, 5.5, .15, 1.2, [q.col, C.clayDark, q.col]); stop = Math.max(stop, .04); punch = Math.max(punch, 1.5); },
+  smash(q) { q.gone = clock + 25; q.solid.top = -99; world.cleaver.halves([q.o], V(q.x, q.y + q.r * .9, q.z), G.plane.n, G.plane.dir, RAW.clay, .9); q.o.visible = false; const p = V(q.x, q.y + q.r, q.z); snd.play('pot'); fx.burst('shards', p, 7, 5.5, .12, 1.2, [q.col, C.clayDark, q.col]); stop = Math.max(stop, .03); punch = Math.max(punch, 1.5); },
   shock(g, p, r, n) { p.y = height(p.x, p.z); snd.play('boom'); fx.ring(p, r, C.ember); G.dust(p, 12); fx.burst('shards', p, 8, 5, .14, .8, [0xc97a5a, 0xf2b98a]); shake = Math.max(shake, .38 * clamp(1.6 - hero.pos.distanceTo(p) / 14)); if (hero.pos.distanceTo(p) < r + .2) G.strike(g, n, 5, .7); },
   /** One blow on the hero. Returns true once the blow is spent. */
   strike(g, dmg, post, clear, unblockable) {
@@ -85,7 +105,7 @@ const G = {
     else if (r === 'block') { snd.play('block'); stop = .05; shake = .22; fx.burst('sparks', at, 8, 6, .09, .3, [C.scarf, C.ember]); }
     else { if (r === 'broke') snd.play('crack'); else snd.play('hurt'); stop = .09; shake = .45; hurtFx = 1; ui(); } return true; },
   step(g, d) { snd.play('step'); if (d < 12) shake = Math.max(shake, .05 * g.s); const p = g.pos.clone(); p.y += .1; G.dust(p, 2); },
-  killed(g) { const p = g.pos.clone(); p.y += 1.4; stop = g.boss ? .3 : .16; shake = .6; snd.play('shatter'); fx.burst('shards', p, 36, 9, .24, 1.6, [C.clay, C.clayDark, C.glaze]); fx.burst('sparks', p, 26, 9, .14, .7, [C.scarf, C.ember]); G.dust(p, 14); },
+  killed(g) { const p = g.pos.clone(); p.y += 1.4; stop = g.boss ? .3 : .16; shake = .6; snd.play('shatter'); fx.burst('shards', p, 20, 9, .18, 1.6, [C.clay, C.clayDark, C.glaze]); fx.burst('sparks', p, 26, 9, .14, .7, [C.scarf, C.ember]); G.dust(p, 14); },
 };
 [[0, 15], [-18, 6], [19, 8]].forEach(p => spawn(1, p)); ui(); cv.focus();
 
@@ -96,11 +116,11 @@ function tick(real) {
   const touchRun = Object.values(touches).some(t => t.move) && Math.hypot(stick.x, stick.y) > .98;
   const inp = { x: Math.sin(yaw) * my - Math.cos(yaw) * mx, z: Math.cos(yaw) * my + Math.sin(yaw) * mx, yaw, sprint: !!(k('ShiftLeft') || k('ShiftRight') || pad.sprint || touchRun), held: holding, guard, ...press }; for (const n in press) delete press[n];
   const n = Math.max(1, Math.ceil(real * 120 - .01)); // small equal steps: the same motion whatever the display does
-  for (let i = 0; i < n; i++) { hero.update(dt / n, inp, G); golems.forEach(g => g.update(dt / n, hero, G)); for (const e of ['slash', 'heavy', 'parry', 'dodge', 'jump']) delete inp[e]; } golems = golems.filter(g => !g.gone); fx.update(dt, real); world.alive(clock); for (const q of world.pots) if (q.gone && clock > q.gone && Math.hypot(q.x - hero.pos.x, q.z - hero.pos.z) > 8) { q.gone = 0; q.solid.top = q.top; q.o.visible = true; } if (wet(hero.pos) && hero.y < .05 && Math.hypot(hero.vel.x, hero.vel.z) > 2 && clock > splash) { splash = clock + .13; const p = hero.pos.clone(); p.y = POND.water - .01; G.dust(p, 3); } uniforms.time.value = clock; uniforms.hero.value.copy(hero.pos);
+  for (let i = 0; i < n; i++) { hero.update(dt / n, inp, G); golems.forEach(g => g.update(dt / n, hero, G)); for (const e of ['slash', 'heavy', 'parry', 'dodge', 'jump']) delete inp[e]; } golems = golems.filter(g => !g.gone); fx.update(dt, real); world.alive(clock); world.cleaver.update(dt, clock, hero.pos, G); for (const q of world.pots) if (q.gone && clock > q.gone && Math.hypot(q.x - hero.pos.x, q.z - hero.pos.z) > 8) { q.gone = 0; q.solid.top = q.top; q.o.visible = true; } if (wet(hero.pos) && hero.y < .05 && Math.hypot(hero.vel.x, hero.vel.z) > 2 && clock > splash) { splash = clock + .13; const p = hero.pos.clone(); p.y = POND.water - .01; G.dust(p, 3); } uniforms.time.value = clock; uniforms.hero.value.copy(hero.pos);
   $('hud').style.opacity = hero.hp < hero.max || hero.post > .1 || G.nearest(9) ? 1 : 0; $('post').style.opacity = hero.post > .15 ? 1 : 0; $('post').style.width = clamp(hero.post / hero.postMax) * 100 + '%';
   if (focus && (focus.state === 'dead' || focus.pos.distanceTo(hero.pos) > 18)) focus = null;
   // the faster the cat runs, the further back and lower the camera hangs
-  const tg = G.nearest(7), pull = spring(near, tg ? .2 : 0, 3, real), foc = hero.pos.clone(), sp = Math.hypot(hero.vel.x, hero.vel.z); if (tg) foc.lerp(tg.pos, pull); else near.x = near.v = 0; foc.x += hero.vel.x * .15; foc.z += hero.vel.z * .15; foc.y = hero.pos.y + .85 + hero.y * .6; sprintCam = spring(far, clamp((sp - 6) / 4) * (hero.state === 'move' ? 1 : .5), 2.4, real);
+  const tg = G.nearest(7), pull = spring(near, tg ? .2 : 0, 3, real), foc = hero.pos.clone(), sp = Math.hypot(hero.vel.x, hero.vel.z); if (tg) foc.lerp(tg.pos, pull); else near.x = near.v = 0; foc.x += hero.vel.x * .15; foc.z += hero.vel.z * .15; foc.y = hero.pos.y + .85 + Math.min(hero.y, 2) * .6 + Math.max(hero.y - 2, 0); if (hero.state === 'climb' && looked < 0) yaw += angDiff(yaw, hero.face) * (1 - Math.exp(-2.5 * real)); sprintCam = spring(far, clamp((sp - 6) / 4) * (hero.state === 'move' ? 1 : .5), 2.4, real);
   ['x', 'y', 'z'].forEach(a => camT[a] = spring(eye[a], foc[a], a === 'y' ? 7 : 11, real)); const D = (big = damp(big, tg?.boss ? 9 : 6, 2, real)) + sprintCam * 2.2, py = Math.max(.02, pitch - sprintCam * .1), cp = V(camT.x - Math.sin(yaw) * Math.cos(py) * D, camT.y + Math.sin(py) * D, camT.z - Math.cos(yaw) * Math.cos(py) * D); cp.y = Math.max(cp.y, height(cp.x, cp.z) + .5); // with a wall behind the cat the camera first looks for a clear view from higher up, and only then comes closer
   let see = sight(camT, cp), climb = 0; const over = a => { const q = Math.min(1.25, py + a); return V(camT.x - Math.sin(yaw) * Math.cos(q) * D, camT.y + Math.sin(q) * D, camT.z - Math.cos(yaw) * Math.cos(q) * D); };
   for (let a = .2; see < .75 && a < 1.2 - py; a += .2) { const s = sight(camT, over(a)); if (s > see + .08) { see = s; climb = a; } }
@@ -115,4 +135,4 @@ function draw() { R.setRenderTarget(rt); R.render(scene, cam); R.setRenderTarget
 let last = 0, manual = false;
 const recent = []; // the clock is read with a little wobble; the middle of the last few readings is what the display is really doing
 R.setAnimationLoop(t => { if (manual) return; const raw = clamp((t - last) / 1000, .001, .05); last = t; recent.push(raw); if (recent.length > 9) recent.shift(); const mid = [...recent].sort((a, b) => a - b)[recent.length >> 1]; tick(Math.abs(raw - mid) < mid * .4 ? mid : raw); draw(); });
-if (location.hostname === 'localhost') window.kiln = { hero, G, press, spawn, look: (y, p) => { yaw = y; pitch = p ?? pitch; }, hold: v => { holding = v; }, guard: v => { guard = v; if (v) press.parry = true; }, clear, sim(n, dt = 1 / 60) { manual = true; for (let i = 0; i < n; i++) tick(dt); }, step(n, dt) { this.sim(n, dt); draw(); } };
+if (location.hostname === 'localhost') window.kiln = { props, solids, cleaver: world.cleaver, hero, G, press, spawn, look: (y, p) => { yaw = y; pitch = p ?? pitch; }, hold: v => { holding = v; }, guard: v => { guard = v; if (v) press.parry = true; }, clear, sim(n, dt = 1 / 60) { manual = true; for (let i = 0; i < n; i++) tick(dt); }, step(n, dt) { this.sim(n, dt); draw(); } };

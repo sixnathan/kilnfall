@@ -2,6 +2,7 @@ import * as T from 'three';
 import { V, C, mat, mesh, facet, clamp, smooth, rnd } from './util.js';
 import { RADIUS, POND, height, solids } from './land.js';
 import { places, pots } from './places.js';
+import { Cleaver } from './cleave.js';
 export const uniforms = { time: { value: 0 }, hero: { value: V() } };
 function kiln(scene, x, z, s, m) {
   const g = new T.Group(); g.position.set(x, height(x, z) - .2, z); g.scale.setScalar(s); scene.add(g);
@@ -9,7 +10,7 @@ function kiln(scene, x, z, s, m) {
   mesh(new T.LatheGeometry(prof.map(p => new T.Vector2(...p)), 9), m, 0, 0, 0, g);
   const mouth = mesh(new T.CylinderGeometry(.75, .75, .3, 8), new T.MeshBasicMaterial({ color: C.ink }), 0, .95, 2.3, g);
   mouth.rotation.x = Math.PI / 2;
-  solids.push({ x, z, r: 2.5 * s, neck: g.position.y + 3.2 * s });
+  solids.push({ x, z, r: 2.5 * s, neck: g.position.y + 3.2 * s, y: g.position.y, s, prof, lid: .85 * s, top: g.position.y + 7.5 * s, climb: true });
   return { mouth, top: V(x, g.position.y + 7.5 * s, z), lit: false };
 }
 export function build(scene) {
@@ -68,5 +69,5 @@ export function build(scene) {
     const m = mesh(new T.CylinderGeometry(rnd(.4, .8), rnd(.3, .5), rnd(.5, 1.1), 7, 1, true, 0, rnd(2, 5)), i % 4 ? brick : pale, x, height(x, z) + .1, z, scene);
     m.material.side = T.DoubleSide; m.rotation.set(rnd(-.6, .6), rnd(6), rnd(-.6, .6));
   }
-  return { sky, sun, home, alive: t => { alive(t); grow(t); }, pots, mow };
+  return { sky, sun, home, alive: t => { alive(t); grow(t); }, pots, mow, cleaver: new Cleaver(scene) };
 }

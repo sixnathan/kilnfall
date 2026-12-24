@@ -17,6 +17,7 @@ Then open http://localhost:5173. There is no build step and nothing to install: 
 | Parry, block | right click or F. Tap to parry, hold to block |
 | Dodge | Q. While running it is a slide; it also works once in the air |
 | Jump | Space, again in the air, or off a kiln |
+| Climb | push into a tree, rock, pillar or kiln, or jump at it. W up, S down, A and D round it. Space leaps up; Space with W released kicks off |
 | Camera | mouse, or arrow keys |
 | Sandbox | G adds a golem, B adds a giant, X clears them, P makes them stop or start fighting |
 
@@ -26,11 +27,11 @@ Leave the cat alone for a few seconds and it sits, washes, stretches and goes to
 
 ## The basin
 
-Paths lead from the round courtyard to a pond with stepping dishes and a blossom tree, a stepped rock to climb, a broken bridge with gaps to leap, and the ribs of a giant pot to run through. Anything flat can be stood on. Pots can be smashed, and come back when you have gone. Reeds can be mown, and grow back. Golems cannot climb.
+Paths lead from the round courtyard to a pond with stepping dishes and a blossom tree, a stepped rock to climb, a broken bridge with gaps to leap, and the ribs of a giant pot to run through. Anything flat can be stood on. Trees, pillars, banner poles, pots and reeds can be cut with any swing, and boulders with a heavy or the fifth slash. They part along the line the blade took. A falling tree or pillar hurts golems under it. Everything comes back once you have been away a while. Golems cannot climb.
 
 ## Rules of the fight
 
-- **Weight:** every blow coils, holds, lets go, carries through and recovers. Slashes land 0.42 s after the click, air slashes 0.25 s, heavies about 0.65 s.
+- **Weight:** every blow coils, holds, lets go, carries through and recovers. Slashes land 0.28 s after the click, air slashes 0.18 s, heavies about 0.43 s. A golem's killing blow cuts it in two.
 - **The sword:** its tip rests on the ground and drags when you walk, and lifts when you run or swing. This is only for show and never slows an attack.
 - **String:** all five slashes share one timing, reach and arc. The fifth hits twice as hard and takes longest to recover from.
 - **Heavies** (R with a direction): left whirl (A), right whirl (D), pounce (W), backflip (S), front-flip slam (none). In the air, R dives.
@@ -47,6 +48,7 @@ Paths lead from the round courtyard to a pond with stepping dishes and a blossom
 - `Golem.update` in `src/golem.js`: attacks and wind-ups.
 - `Hero.draw` and `Hero.rest` in `src/hero.js`: gaits, turning, tail, and what the cat does when left alone.
 - `Hero.hang` in `src/hero.js`: how the greatsword droops and drags. `scar` and `groove` in `src/fx.js`: the marks it leaves.
+- `pace` calls in `src/hero.js`: how fast each kind of blow plays. `src/cleave.js`: slicing, falling and tumbling.
 - `src/skin.js`: the single smooth skin drawn over the body, legs and tail.
 - `src/land.js`: the ground, what can be stood on, and collisions. `src/places.js`: the landmarks, pots, banners and birds.
 - `C` in `src/util.js`: colours. The outline shader is in `src/main.js`.

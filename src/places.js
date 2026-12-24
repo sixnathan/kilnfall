@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { V, C, mat, mesh, soft, rnd } from './util.js';
 import { height, solids, decks, POND } from './land.js';
+import { props, RAW } from './cleave.js';
 
 /* The landmarks. Each is a few big plain shapes that can be told apart from across the basin, and each is for moving on. */
 
@@ -10,14 +11,14 @@ const crowns = [];
 /** A round block to stand on: sides of one colour, top of another. */
 function block(scene, x, z, r, top, side = rock, lid = cap, n = 14) {
   const foot = height(x, z) - 1.2, h = top - foot; mesh(new T.CylinderGeometry(r * .97, r * 1.05, h - .16, n), side, x, foot + h / 2 - .08, z, scene); mesh(new T.CylinderGeometry(r, r, .18, n), lid, x, top - .09, z, scene);
-  solids.push({ x, z, r, top });
+  solids.push({ x, z, r, top, climb: true });
 }
 function deck(scene, x, z, w, d, top) { mesh(new T.BoxGeometry(w, .5, d), pale, x, top - .25, z, scene); mesh(new T.BoxGeometry(w, .22, d * .3), brick, x, top - .6, z, scene); decks.push({ x, z, w, d, top }); }
 export function tree(scene, x, z, y, s, a = leaf, b = leaf2) {
   const g = new T.Group(); g.position.set(x, y, z); g.scale.setScalar(s); g.rotation.y = rnd(6); scene.add(g);
   soft(new T.CylinderGeometry(.17, .36, 4, 9).translate(0, 1.8, 0), bark, 0, 0, 0, g).rotation.z = .06; const crown = new T.Group(); crown.position.y = 3.6; g.add(crown);
   for (const [px, py, pz, r, m] of [[0, 1.2, 0, 1.75, a], [1.35, .75, .4, 1.15, a], [-1.2, .85, -.5, 1.25, a], [.2, 2.3, .1, 1.1, b]]) soft(new T.IcosahedronGeometry(r, 2).scale(1, .78, 1), m, px, py, pz, crown);
-  solids.push({ x, z, r: .4 * s }); crowns.push({ o: crown, p: x + z });
+  const solid = { x, z, r: .4 * s, top: y + 6.4 * s, lid: 1.1 * s, climb: true }; solids.push(solid); props.push({ x, z, y, top: y + 3.7 * s, r: .32 * s, parts: [g], solid, cap: RAW.wood, leaf: a.color.getHex() }); crowns.push({ o: crown, p: x + z });
 }
 
 function courtyard(scene) { // the round floor in the middle, where most fights start
@@ -65,13 +66,13 @@ function pot(scene, x, z, s, i) {
   const solid = { x, z, r: .42 * s, top: y + [.96, .7, 1.3][i % 3] * s }; solids.push(solid); pots.push({ x, y, z, r: .45 * s, o, col, solid, top: solid.top, gone: 0 });
 }
 function stones(scene) { // a broken ring round the courtyard, and boulders half sunk in the sand
-  [[.5, 3.2], [.95, 1.1], [1.75, 3.8], [2.35, .9], [3.95, 2.6], [4.5, 1.2], [5.1, 3.9], [5.75, 1.7]].forEach(([a, h], i) => { const x = Math.sin(a) * 9.6, z = Math.cos(a) * 9.6, y = height(x, z); mesh(new T.CylinderGeometry(.62, .7, .4, 10), pale, x, y + .1, z, scene); mesh(new T.CylinderGeometry(.46, .54, h, 9), i % 2 ? pale : brick, x, y + h / 2, z, scene); if (h > 3) mesh(new T.CylinderGeometry(.66, .5, .35, 10), pale, x, y + h, z, scene); solids.push({ x, z, r: h > 3 ? .62 : .56, top: y + h + (h > 3 ? .17 : 0) }); });
+  [[.5, 3.2], [.95, 1.1], [1.75, 3.8], [2.35, .9], [3.95, 2.6], [4.5, 1.2], [5.1, 3.9], [5.75, 1.7]].forEach(([a, h], i) => { const x = Math.sin(a) * 9.6, z = Math.cos(a) * 9.6, y = height(x, z), parts = []; mesh(new T.CylinderGeometry(.62, .7, .4, 10), pale, x, y + .1, z, scene); parts.push(mesh(new T.CylinderGeometry(.46, .54, h, 9), i % 2 ? pale : brick, x, y + h / 2, z, scene)); if (h > 3) parts.push(mesh(new T.CylinderGeometry(.66, .5, .35, 10), pale, x, y + h, z, scene)); const top = y + h + (h > 3 ? .17 : 0), solid = { x, z, r: h > 3 ? .62 : .56, top, climb: true }; solids.push(solid); props.push({ x, z, y, top, r: .5, parts, solid, cap: RAW.clay }); });
   const g = new T.IcosahedronGeometry(1, 1), q = g.attributes.position; for (let i = 0; i < q.count; i++) { const k = 1 + Math.sin(q.getX(i) * 5 + q.getZ(i) * 3) * .1; q.setXYZ(i, q.getX(i) * k, q.getY(i) * k, q.getZ(i) * k); }
-  [[13, 9, 1.1], [14.4, 10, .6], [-12, -8, 1.3], [-10.4, -7.4, .6], [30, 7, 1.4], [28.5, 8.4, .8], [-31, -9, 1.5], [5, 31, 1.2], [6.8, 31.6, .7], [-24, 12, 1], [16, -34, 1.6], [18, -33, .9], [-37, 5, 1.3], [38, -8, 1.5], [-6, 16, .7], [-20, -34, 1.4]].forEach(([x, z, s], i) => { const o = mesh(g.clone(), i % 3 ? rock : cap, x, height(x, z) + s * .3, z, scene); o.scale.set(s * 1.15, s * .8, s); o.rotation.y = i * 1.7; solids.push({ x, z, r: s, top: height(x, z) + s * 1.02 }); });
+  [[13, 9, 1.1], [14.4, 10, .6], [-12, -8, 1.3], [-10.4, -7.4, .6], [30, 7, 1.4], [28.5, 8.4, .8], [-31, -9, 1.5], [5, 31, 1.2], [6.8, 31.6, .7], [-24, 12, 1], [16, -34, 1.6], [18, -33, .9], [-37, 5, 1.3], [38, -8, 1.5], [-6, 16, .7], [-20, -34, 1.4]].forEach(([x, z, s], i) => { const o = mesh(g.clone(), i % 3 ? rock : cap, x, height(x, z) + s * .3, z, scene); o.scale.set(s * 1.15, s * .8, s); o.rotation.y = i * 1.7; const y = height(x, z), solid = { x, z, r: s, top: y + s * 1.02, climb: true }; solids.push(solid); props.push({ x, z, y, top: solid.top, r: s, parts: [o], solid, cap: RAW.clay, hard: true }); });
 }
 function banners(scene, uniforms) { // tall cloths beside the paths; they show which way the wind is going
   const cloth = [C.scarf, 0x3c9a94].map(col => { const m = mat(col, { side: T.DoubleSide }); m.onBeforeCompile = s => { Object.assign(s.uniforms, uniforms); s.vertexShader = 'uniform float time;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat q=position.x;transformed.z+=sin(q*3.4-time*4.+modelMatrix[3].x)*.2*q;transformed.y-=q*q*.1;'); }; return m; });
-  [[4.2, 12.6], [-7.5, 11.2], [12.2, 1.6], [12.6, -5.4], [-7.6, -12.2], [-4.4, -18.8], [14.6, 15.6], [-21, 15]].forEach(([x, z], i) => { const y = height(x, z), h = 4.6 - i % 3 * .5; mesh(new T.CylinderGeometry(.05, .08, h, 6), bark, x, y + h / 2, z, scene); mesh(new T.IcosahedronGeometry(.11, 0), pale, x, y + h, z, scene); const o = new T.Mesh(new T.PlaneGeometry(1.7, 1.05, 10, 1).translate(.85, 0, 0), cloth[i % 2]); o.position.set(x, y + h - .7, z); o.rotation.y = 2.8; o.castShadow = true; scene.add(o); solids.push({ x, z, r: .12 }); });
+  [[4.2, 12.6], [-7.5, 11.2], [12.2, 1.6], [12.6, -5.4], [-7.6, -12.2], [-4.4, -18.8], [14.6, 15.6], [-21, 15]].forEach(([x, z], i) => { const y = height(x, z), h = 4.6 - i % 3 * .5; const parts = [mesh(new T.CylinderGeometry(.05, .08, h, 6), bark, x, y + h / 2, z, scene), mesh(new T.IcosahedronGeometry(.11, 0), pale, x, y + h, z, scene)]; const o = new T.Mesh(new T.PlaneGeometry(1.7, 1.05, 10, 1).translate(.85, 0, 0), cloth[i % 2]); o.position.set(x, y + h - .7, z); o.rotation.y = 2.8; o.castShadow = true; scene.add(o); o.userData.whole = true; parts.push(o); const solid = { x, z, r: .12 }; solids.push(solid); props.push({ x, z, y, top: y + h, r: .1, parts, solid, cap: RAW.wood }); });
 }
 function birds(scene) {
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([0, 0, .5, 0, 0, -.35, 1.3, 0, -.25, 0, 0, .5, -1.3, 0, -.25, 0, 0, -.35], 3)); const m = new T.MeshBasicMaterial({ color: 0x4a2b4a, side: T.DoubleSide }), all = Array.from({ length: 7 }, () => { const o = new T.Mesh(g.clone(), m); scene.add(o); return o; });
