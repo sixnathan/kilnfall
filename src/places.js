@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { V, C, mat, mesh, soft, veil, leafGap, rnd } from './util.js';
+import { V, C, mat, mesh, soft, veil, leafGap, closed, rnd } from './util.js';
 import { height, solids, decks, POND } from './land.js';
 import { props, RAW } from './cleave.js';
 
@@ -7,7 +7,7 @@ import { props, RAW } from './cleave.js';
 
 const rock = mat(0xb9604f), cap = mat(0xe2a07c), pale = mat(0xe9c7a0), brick = mat(0xb04a4a), bark = mat(0x5a3350), leaf = mat(0x2f8f8c), leaf2 = mat(0x44a894), bloom = mat(0xf0a8ac, { emissive: 0x6b2f3c }), bloom2 = mat(0xffd0c4, { emissive: 0x6b3a3c });
 [leaf, leaf2, bloom, bloom2].forEach(m => veil(m, leafGap)); veil(bark, .4);
-const crowns = [];
+const crowns = [], glazed = mat(0x44a894);
 
 /** A round block to stand on: sides of one colour, top of another. */
 function block(scene, x, z, r, top, side = rock, lid = cap, n = 14) {
@@ -60,10 +60,11 @@ function giant(scene) { // far off, over the dunes: the great kiln, still smokin
   const puffs = Array.from({ length: 9 }, () => { const o = new T.Mesh(new T.IcosahedronGeometry(1, 2), mat(0xc98a86)); scene.add(o); return o; });
   return t => puffs.forEach((o, i) => { const f = (i / 9 + t * .018) % 1; o.position.set(-62 + f * f * 34, 38 + f * 26, -74 + Math.sin(i * 2 + f * 5) * 1.5); o.scale.setScalar((1.6 + f * 6) * Math.min(1, f * 8, (1 - f) * 3)); });
 }
+const SHAPES = [[[.22, 0], [.42, .3], [.4, .62], [.2, .84], [.27, .96], [.16, .96]], [[.26, 0], [.5, .22], [.52, .46], [.34, .62], [.38, .7], [.26, .7]], [[.18, 0], [.32, .3], [.34, .8], [.15, 1.15], [.2, 1.3], [.1, 1.3]]];
 export const pots = []; // to be broken. They are back when nobody is looking
 function pot(scene, x, z, s, i) {
   const y = height(x, z), col = [0xb04a4a, 0xe9c7a0, 0x3c9a94][i % 3], o = new T.Group(); o.position.set(x, y - .04, z); o.rotation.y = i; o.scale.setScalar(s); scene.add(o);
-  mesh(new T.LatheGeometry([[[.22, 0], [.42, .3], [.4, .62], [.2, .84], [.27, .96], [.16, .96]], [[.26, 0], [.5, .22], [.52, .46], [.34, .62], [.38, .7], [.26, .7]], [[.18, 0], [.32, .3], [.34, .8], [.15, 1.15], [.2, 1.3], [.1, 1.3]]][i % 3].map(p => new T.Vector2(...p)), 9), [brick, pale, leaf2][i % 3], 0, 0, 0, o);
+  mesh(new T.LatheGeometry(closed(SHAPES[i % 3]), 9), [brick, pale, glazed][i % 3], 0, 0, 0, o);
   const solid = { x, z, r: .42 * s, top: y + [.96, .7, 1.3][i % 3] * s }; solids.push(solid); pots.push({ x, y, z, r: .45 * s, o, col, solid, top: solid.top, gone: 0 });
 }
 function stones(scene) { // a broken ring round the courtyard, and boulders half sunk in the sand

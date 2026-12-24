@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { V, C, mat, mesh, facet, veil, clamp, smooth, rnd } from './util.js';
+import { V, C, mat, mesh, facet, veil, closed, clamp, smooth, rnd } from './util.js';
 import { RADIUS, POND, height, solids } from './land.js';
 import { places, pots } from './places.js';
 import { Cleaver } from './cleave.js';
@@ -7,7 +7,7 @@ export const uniforms = { time: { value: 0 }, hero: { value: V() } };
 function kiln(scene, x, z, s, m) {
   const g = new T.Group(); g.position.set(x, height(x, z) - .2, z); g.scale.setScalar(s); scene.add(g);
   const prof = [[2.3, 0], [2.5, 1], [2.1, 2.3], [1, 3.4], [.72, 4.2], [.62, 7], [.85, 7.1], [.85, 7.5], [.5, 7.5]];
-  mesh(new T.LatheGeometry(prof.map(p => new T.Vector2(...p)), 9), m, 0, 0, 0, g);
+  mesh(new T.LatheGeometry(closed(prof, .3), 9), m, 0, 0, 0, g);
   const mouth = mesh(new T.CylinderGeometry(.75, .75, .3, 8), new T.MeshBasicMaterial({ color: C.ink }), 0, .95, 2.3, g);
   mouth.rotation.x = Math.PI / 2;
   solids.push({ x, z, r: 2.5 * s, neck: g.position.y + 3.2 * s, y: g.position.y, s, prof, lid: .85 * s, top: g.position.y + 7.5 * s, climb: true });

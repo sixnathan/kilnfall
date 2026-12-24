@@ -13,6 +13,11 @@ export const dir = (yaw, pitch, out = V()) =>
 export const C = { ink: 0x3a2348, coral: 0xe8705a, apricot: 0xffb45e, bone: 0xfff0d9, glaze: 0x54d0c0,
   deep: 0x1f6f7a, clay: 0xc9563f, clayDark: 0x8d3a45, coat: 0x2c4a86, scarf: 0xffd23f, skin: 0xb9714e, ember: 0xff7a2a };
 
+// A face turned away from the sun is simply in shade. Asking the shadow map about it only gives scratchy patterns.
+{ const k = 'lights_fragment_begin', a = 'getShadow( directionalShadowMap[ i ]'; if (!T.ShaderChunk[k].includes(a)) console.warn('shadow patch no longer fits this three.js'); T.ShaderChunk[k] = T.ShaderChunk[k].replace(a, 'step( .1, dot( geometryNormal, directLight.direction ) ) * ' + a); }
+/** Close a turned shape: a flat base, and a mouth with a floor inside, so that no pot can be seen through. */
+export const closed = (pts, deep = .12) => { const [r, y] = pts[0], [R, Y] = pts[pts.length - 1]; return [...(r ? [[0, y]] : []), ...pts, ...(R ? [[R * .92, Y - deep], [0, Y - deep]] : [])].map(p => new T.Vector2(...p)); };
+
 const steps = new T.DataTexture(new Uint8Array([90, 175, 255]), 3, 1, T.RedFormat);
 steps.minFilter = steps.magFilter = T.NearestFilter; steps.needsUpdate = true;
 export const mat = (color, o = {}) => new T.MeshToonMaterial({ color, gradientMap: steps, ...o });

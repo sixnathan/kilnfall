@@ -1,7 +1,7 @@
 import * as T from 'three';
-import { V, C, mat, mesh, clamp, lerp, smooth, damp, angDiff, rnd, stretch, elbow, veil } from './util.js';
+import { V, C, mat, mesh, clamp, lerp, smooth, damp, angDiff, rnd, stretch, elbow, veil, closed } from './util.js';
 import { height, collide } from './land.js';
-const lathe = (pts, n = 9) => new T.LatheGeometry(pts.map(p => new T.Vector2(...p)), n);
+const lathe = (pts, n = 9) => new T.LatheGeometry(closed(pts), n);
 
 /** A golem of stacked pots. Its mind is a small state machine:
     asleep > waking > stalk > (slam | sweep | rush) > stalk. A parry sends it to recoil, a full posture bar to stagger.
@@ -21,7 +21,7 @@ export class Golem {
     const h = this.head = new T.Group(); h.position.y = 2; b.add(h);
     mesh(lathe([[.2, 0], [.44, .15], [.48, .42], [.3, .66], [.4, .78], [.25, .78]], 8), this.clay, 0, 0, 0, h);
     this.eyes = [-.17, .17].map(x => mesh(new T.BoxGeometry(.15, .1, .1), this.glow, x, .34, .43, h));
-    this.arms = [-1, 1].map(k => ({ k, up: mesh(new T.CylinderGeometry(.2, .24, 1, 7), dark, 0, 0, 0, g), sh: mesh(new T.IcosahedronGeometry(.42, 0), band, 0, 0, 0, g),
+    this.arms = [-1, 1].map(k => ({ k, up: mesh(new T.CylinderGeometry(.2, .24, 1, 7), dark, 0, 0, 0, g), sh: mesh(new T.IcosahedronGeometry(.42, 0), band, 0, 0, 0, g), el: mesh(new T.IcosahedronGeometry(.31, 1), dark, 0, 0, 0, g),
       fore: mesh(lathe([[.22, -.75], [.3, -.5], [.5, -.05], [.52, .3], [.36, .55], [0, .58]], 8), this.clay, 0, 0, 0, g), S: V(), E: V(), H: V(k * 1.3, .6, .4) }));
     this.legs = [-1, 1].map(k => ({ k, m: mesh(new T.CylinderGeometry(.34, .44, .85, 7), dark, 0, 0, 0, g) }));
     this.draw(0);
@@ -96,7 +96,7 @@ export class Golem {
     this.reel = damp(this.reel || 0, 0, 5, dt); this.body.position.y = y - this.reel * .22; this.body.position.z = -this.reel * .3; this.body.rotation.set(this.lean, this.tw, Math.sin(ph) * .06 * w); this.head.rotation.x = lerp(.6, -this.lean * .5, u); this.head.position.y = lerp(1.55, 1.8, u);
     this.arms.forEach((a, i) => {
       a.H.lerp(H[i], 1 - Math.exp(-snap * dt)); a.S.set(a.k * 1.0, 1.4, 0).applyEuler(this.body.rotation); a.S.y += y; a.sh.position.copy(a.S);
-      const h = a.H.clone(); elbow(a.S, h, 1.15, 1.25, V(a.k, .2, -.7), a.E); stretch(a.up, a.S, a.E); a.fore.position.copy(h); a.fore.quaternion.setFromUnitVectors(UP, h.sub(a.E).normalize());
+      const h = a.H.clone(); elbow(a.S, h, 1.15, 1.25, V(a.k, .2, -.7), a.E); stretch(a.up, a.S, a.E); a.el.position.copy(a.E); a.fore.position.copy(h); a.fore.quaternion.setFromUnitVectors(UP, h.sub(a.E).normalize());
     });
     for (const l of this.legs) { const p = ph + (l.k > 0 ? Math.PI : 0); l.m.position.set(l.k * .5, .4 * u + Math.max(0, Math.cos(p)) * .25 * w, Math.sin(p) * .4 * w); }
   }
