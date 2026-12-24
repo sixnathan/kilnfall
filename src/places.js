@@ -52,7 +52,8 @@ function bridge(scene) { // a waterway that has lost most of its spans; run it a
 }
 function ribs(scene) { // what is left of a pot as big as a house; a tunnel to run through
   const a = .75; for (let i = 0; i < 5; i++) { const x = 18 + Math.sin(a) * (i - 2) * 2.7, z = 24 + Math.cos(a) * (i - 2) * 2.7, R = [3.1, 3.8, 4.1, 3.8, 3][i], y = height(x, z) - .3;
-    const o = soft(new T.TorusGeometry(R, .34, 7, 22, Math.PI * (i === 3 ? .68 : 1)), i % 2 ? pale : brick, x, y, z, scene); o.rotation.y = a; for (const s of i === 3 ? [1] : [1, -1]) solids.push({ x: x + Math.cos(a) * R * s, z: z - Math.sin(a) * R * s, r: .4 }); }
+    const o = soft(new T.TorusGeometry(R, .34, 7, 22, Math.PI * (i === 3 ? .68 : 1)), i % 2 ? pale : brick, x, y, z, scene); o.rotation.y = a; const feet = (i === 3 ? [1] : [1, -1]).map(s => ({ x: x + Math.cos(a) * R * s, z: z - Math.sin(a) * R * s, r: .4 })); solids.push(...feet);
+    props.push({ x, z, y, top: y + R + .34, r: .4, parts: [o], feet, fall: V(Math.sin(a), 0, Math.cos(a)), cap: RAW.clay, solid: { get top() { return feet[0].top; }, set top(v) { feet.forEach(f => f.top = v); } } }); } // both legs go together
 }
 function giant(scene) { // far off, over the dunes: the great kiln, still smoking
   const m = mat(0x8d4350), g = new T.Group(); g.position.set(-62, 2, -74); g.scale.setScalar(5.2); scene.add(g);
@@ -76,13 +77,9 @@ function banners(scene, uniforms) { // tall cloths beside the paths; they show w
   const cloth = [C.scarf, 0x3c9a94].map(col => { const m = mat(col, { side: T.DoubleSide }); m.onBeforeCompile = s => { Object.assign(s.uniforms, uniforms); s.vertexShader = 'uniform float time;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat q=position.x;transformed.z+=sin(q*3.4-time*4.+modelMatrix[3].x)*.2*q;transformed.y-=q*q*.1;'); }; return m; });
   [[4.2, 12.6], [-7.5, 11.2], [12.2, 1.6], [12.6, -5.4], [-7.6, -12.2], [-4.4, -18.8], [14.6, 15.6], [-21, 15]].forEach(([x, z], i) => { const y = height(x, z), h = 4.6 - i % 3 * .5; const parts = [mesh(new T.CylinderGeometry(.05, .08, h, 6), bark, x, y + h / 2, z, scene), mesh(new T.IcosahedronGeometry(.11, 0), pale, x, y + h, z, scene)]; const o = new T.Mesh(new T.PlaneGeometry(1.7, 1.05, 10, 1).translate(.85, 0, 0), cloth[i % 2]); o.position.set(x, y + h - .7, z); o.rotation.y = 2.8; o.castShadow = true; scene.add(o); o.userData.whole = true; parts.push(o); const solid = { x, z, r: .12 }; solids.push(solid); props.push({ x, z, y, top: y + h, r: .1, parts, solid, cap: RAW.wood }); });
 }
-function birds(scene) {
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([0, 0, .5, 0, 0, -.35, 1.3, 0, -.25, 0, 0, .5, -1.3, 0, -.25, 0, 0, -.35], 3)); const m = new T.MeshBasicMaterial({ color: 0x4a2b4a, side: T.DoubleSide }), all = Array.from({ length: 7 }, () => { const o = new T.Mesh(g.clone(), m); scene.add(o); return o; });
-  return t => all.forEach((o, i) => { const a = t * .11 + i * .13 + (i > 3 ? 2.6 : 0), r = 34 + i % 3 * 3, q = o.geometry.attributes.position, up = Math.sin(t * 5 + i * 1.7) * .5 * (Math.sin(t * .5 + i) > -.2 ? 1 : .15); o.position.set(Math.sin(a) * r, 17 + i % 4 + Math.sin(t * .4 + i) * 1.2, Math.cos(a) * r); o.rotation.set(0, a + Math.PI / 2, -.25); q.setY(2, up); q.setY(4, up); q.needsUpdate = true; });
-}
 export function places(scene, uniforms) {
-  courtyard(scene); const a = pond(scene, uniforms); steps(scene); bridge(scene); ribs(scene); const b = giant(scene), d = birds(scene); stones(scene); banners(scene, uniforms);
+  courtyard(scene); const a = pond(scene, uniforms); steps(scene); bridge(scene); ribs(scene); const b = giant(scene); stones(scene); banners(scene, uniforms);
   [[4, -7], [5, -7.8], [4.7, -6.2], [-4.4, -7.2], [-5.2, -8], [11, 5.4], [11.8, 6.2], [-9.6, 5], [-10.6, 5.8], [-10.4, 4.4], [15.4, 20], [20.6, 28], [22, 27], [-12.2, 14.6], [-13.4, 14], [-24, -17], [-23.2, -18.2], [22, -24], [23.4, -23.6], [16, -11.8], [15.4, -2.4], [30.4, 12.4], [-31, 13], [-30.4, 14.2], [2, 34], [6, 35], [-7, -28.4], [1, -28]].forEach(([x, z], i) => pot(scene, x, z, .8 + i * 7 % 5 * .11, i));
   [[-9, -15, .9], [12, -14, 1.1], [-23, -5, 1.2], [-30, 2, .85], [8, 24, .8], [30, 25, 1.15], [-26, 33, 1], [35, 0, .9], [-5, -36, 1.1], [-34, -13, 1]].forEach(([x, z, s]) => tree(scene, x, z, height(x, z) - .1, s));
-  return t => { a(t); b(t); d(t); for (const { o, p } of crowns) { o.rotation.z = Math.sin(t * .8 + p) * .03; o.rotation.x = Math.sin(t * .63 + p * 2) * .025; } };
+  return t => { a(t); b(t); for (const { o, p } of crowns) { o.rotation.z = Math.sin(t * .8 + p) * .03; o.rotation.x = Math.sin(t * .63 + p * 2) * .025; } };
 }

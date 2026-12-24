@@ -177,7 +177,7 @@ export class Hero {
     }
     let goal = P.idle, turn = 0, flip = 0; const was = this.y; this.fresh = this.prior !== this.state; this.prior = this.state; if (this.state !== 'move' && this.state !== 'guard') this.yaw.v *= Math.exp(-10 * dt);
     if (this.state === 'move' || this.state === 'guard') {
-      const gd = this.state === 'guard', speed = !moving ? 0 : gd ? 2 : inp.sprint ? 10.5 : 5.4, v = want.clone().normalize().multiplyScalar(speed * Math.min(1, want.length()));
+      const gd = this.state === 'guard', speed = !moving ? 0 : gd ? 2 : (inp.sprint ? 10.5 : 5.4) * (1 - (this.load || 0) * .35), v = want.clone().normalize().multiplyScalar(speed * Math.min(1, want.length()));
       if (gd) { const n = g.nearest(9); turn = angDiff(this.face, n ? Math.atan2(n.pos.x - this.pos.x, n.pos.z - this.pos.z) : inp.yaw); goal = P.guard; if (!inp.guard && this.t > .3) this.state = 'move'; }
       else { if (moving) turn = angDiff(this.face, Math.atan2(want.x, want.z)); goal = up ? P.air : moving ? inp.sprint ? P.sprint : P.run : g.fight && g.nearest(9) ? P.ready : this.rest(); }
       // the body turns on a spring and mostly goes where it faces, so a change of mind becomes a curve; a hard turn is paid for in speed
@@ -232,6 +232,8 @@ export class Hero {
     this.draw(Math.max(dt, 1e-4), flip, turn, inp.sprint && moving); if (this.footfall) { g.sound('pad'); g.dust(this.pos, 1); }
     if (this.thump) { g.sound('set'); g.dust(this.tip, 2); } if (this.touch && Math.hypot(this.vel.x, this.vel.z) > .8) g.groove(this.tip);
   }
+  /** Where something carried is held. */
+  above(b) { return V(this.pos.x, this.pos.y + this.y + 1.25 - b.low, this.pos.z); }
   /** Left alone a cat sits, washes, gets up to stretch, and in the end curls up. */
   rest() {
     const t = this.still; this.doze = t > 24 ? 1 : 0; this.wash = t > 6 && t < 11 ? 1 : 0;

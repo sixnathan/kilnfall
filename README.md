@@ -29,6 +29,8 @@ Leave the cat alone for a few seconds and it sits, washes, stretches and goes to
 
 Paths lead from the round courtyard to a pond with stepping dishes and a blossom tree, a stepped rock to climb, a broken bridge with gaps to leap, and the ribs of a giant pot to run through. Anything flat can be stood on. Trees, pillars, banner poles, pots and reeds can be cut with any swing, and boulders with a heavy or the fifth slash. They part along the line the blade took. A falling tree or pillar hurts golems under it. Everything comes back once you have been away a while. Golems cannot climb.
 
+Birds wheel overhead, sweep low past the cat and peck about on the sand. Jump and slash to cut one out of the air, or creep up on the ones on the ground: running scares them off. More fly in to replace any you cut.
+
 ## Rules of the fight
 
 - **Weight:** the cat rears up and swings the sword in both front paws. The blade is hauled back, gathers speed round a full arc and drags the cat after it, and each cut starts where the last one ended. Slashes land 0.34 s after the click (the fifth 0.48 s), air slashes 0.2 s, heavies 0.4 to 0.55 s. A golem's killing blow cuts it in two.
@@ -50,7 +52,7 @@ Paths lead from the round courtyard to a pond with stepping dishes and a blossom
 - `Hero.hang` in `src/hero.js`: how the greatsword droops and drags. `scar` and `groove` in `src/fx.js`: the marks it leaves.
 - `cut` in each blow in `src/hero.js`: the path of the blade. `Hero.follow` works the body out from it. `src/cleave.js`: slicing, falling and tumbling.
 - `src/skin.js`: the single smooth skin drawn over the body, legs and tail.
-- `src/land.js`: the ground, what can be stood on, and collisions. `src/places.js`: the landmarks, pots, banners and birds.
+- `src/land.js`: the ground, what can be stood on, and collisions. `src/places.js`: the landmarks, pots and banners. `src/birds.js`: the birds.
 - `C` in `src/util.js`: colours. The outline shader is in `src/main.js`.
 
 `.mcp.json` registers the REA reverse-engineering server for Claude Code. The game does not use it.
