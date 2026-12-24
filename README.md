@@ -31,10 +31,10 @@ Paths lead from the round courtyard to a pond with stepping dishes and a blossom
 
 ## Rules of the fight
 
-- **Weight:** every blow coils, holds, lets go, carries through and recovers. Slashes land 0.28 s after the click, air slashes 0.18 s, heavies about 0.43 s. A golem's killing blow cuts it in two.
+- **Weight:** the cat rears up and swings the sword in both front paws. The blade is hauled back, gathers speed round a full arc and drags the cat after it, and each cut starts where the last one ended. Slashes land 0.34 s after the click (the fifth 0.48 s), air slashes 0.2 s, heavies 0.4 to 0.55 s. A golem's killing blow cuts it in two.
 - **The sword:** its tip rests on the ground and drags when you walk, and lifts when you run or swing. This is only for show and never slows an attack.
-- **String:** all five slashes share one timing, reach and arc. The fifth hits twice as hard and takes longest to recover from.
-- **Heavies** (R with a direction): left whirl (A), right whirl (D), pounce (W), backflip (S), front-flip slam (none). In the air, R dives.
+- **String:** all five slashes share one reach and hit area, and the first four one timing. The fifth goes over the head, hits twice as hard and is slower.
+- **Heavies** (R with a direction): left whirl (A), right whirl (D), pounce (W), rising cut (S), leaping overhead slam (none). In the air, R dives.
 - **Parry:** a golem's eyes flash white just before a blow lands. Parry within 0.2 s and your next slash hits double. Hasty presses shrink the window to 0.13 s, 0.07 s, then nothing; half a second's calm or a clean parry restores it.
 - **Posture** (yellow line under your health): blocking fills yours, and a full bar leaves you open for 1.2 s. A parry can never break you. It drains after 1 s without a blow, twice as fast while you hold block, and more slowly the more hurt you are. It does not drain while you attack, run or dodge.
 - **Golem posture:** slashes, heavies and parries fill it. A broken golem is open for 2.4 s, and heavies do 2.5 times their damage. Miss the chance and it gets up still shaken.
@@ -48,7 +48,7 @@ Paths lead from the round courtyard to a pond with stepping dishes and a blossom
 - `Golem.update` in `src/golem.js`: attacks and wind-ups.
 - `Hero.draw` and `Hero.rest` in `src/hero.js`: gaits, turning, tail, and what the cat does when left alone.
 - `Hero.hang` in `src/hero.js`: how the greatsword droops and drags. `scar` and `groove` in `src/fx.js`: the marks it leaves.
-- `pace` calls in `src/hero.js`: how fast each kind of blow plays. `src/cleave.js`: slicing, falling and tumbling.
+- `cut` in each blow in `src/hero.js`: the path of the blade. `Hero.follow` works the body out from it. `src/cleave.js`: slicing, falling and tumbling.
 - `src/skin.js`: the single smooth skin drawn over the body, legs and tail.
 - `src/land.js`: the ground, what can be stood on, and collisions. `src/places.js`: the landmarks, pots, banners and birds.
 - `C` in `src/util.js`: colours. The outline shader is in `src/main.js`.

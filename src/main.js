@@ -127,7 +127,7 @@ function tick(real) {
   loft = damp(loft, climb, climb > loft ? 7 : 2.5, real); if (loft > .01) { cp.copy(over(loft)); cp.y = Math.max(cp.y, height(cp.x, cp.z) + .5); see = sight(camT, cp); } see = Math.max(see, .3);
   room = see < room ? damp(room, see, 14, real) : damp(room, see, 3, real); camP.copy(camT).lerp(cp, room);
   punch = damp(punch, 0, 9, real); const fov = 52 + sprintCam * 9 - Math.min(punch * .6, 7); // the lens jumps in on a hit and the frame leans with the swing
-  tilt = damp(tilt, hero.state === 'swing' ? hero.pose[5] * .04 : 0, 10, real); if (Math.abs(cam.fov - fov) > .05) { cam.fov = fov; cam.updateProjectionMatrix(); }
+  tilt = damp(tilt, hero.state === 'swing' ? Math.sin(hero.th) * hero.hw * .045 : 0, 10, real); if (Math.abs(cam.fov - fov) > .05) { cam.fov = fov; cam.updateProjectionMatrix(); }
   shake = damp(shake, 0, 8, real); for (const a of 'xyz') spring(kick[a], 0, 11, real); cam.position.copy(camP).add(V(Math.cos(yaw) * -kick.x.x + Math.sin(yaw) * kick.z.x, kick.y.x, Math.sin(yaw) * kick.x.x + Math.cos(yaw) * kick.z.x)).add(V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(shake * .22)); cam.lookAt(camT); cam.rotateZ(tilt - kick.x.x * .1);
   world.sky.position.copy(cam.position); world.sun.target.position.copy(hero.pos); world.sun.position.copy(hero.pos).add(V(-22, 24, 20)); hurtFx = damp(hurtFx, 0, 4, real); post.uniforms.hurt.value = hurtFx * .7;
 }
