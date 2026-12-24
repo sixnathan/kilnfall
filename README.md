@@ -20,7 +20,7 @@ Then open http://localhost:5173. There is no build step and nothing to install: 
 | Climb | push into a tree, rock, pillar or kiln, or jump at it. W up, S down, A and D round it. Space leaps up; Space with W released kicks off |
 | Pick up, toss | E (a round-pot button on a phone, RB on a gamepad) takes the nearest pot or cut piece. E again tosses it up in front of you, to be cut out of the air; slash throws it. What is too heavy to lift has to be cut smaller |
 | Camera | mouse, or arrow keys |
-| Sandbox | G adds a golem, B adds a giant, X clears them, P makes them stop or start fighting |
+| Sandbox | G adds a golem (nearly 6 m tall), B adds a giant (about 10 m), X clears them, P makes them stop or start fighting |
 
 On a phone, the left half of the screen is a stick (push it all the way to run) and dragging the right half turns the camera. Gamepads work too. Leaves, golems and kilns open a round window when they would hide the knight.
 
@@ -51,6 +51,7 @@ Birds wheel overhead, sweep low past you and peck about on the sand. Jump and sl
 - `RULES`, `STRING` and `MOVES` in `src/hero.js`: defence timings, the five-slash string, the heavies.
 - `Golem.update` in `src/golem.js`: attacks and wind-ups.
 - `Hero.draw` and `Hero.rest` in `src/hero.js`: walk, run, cloak, and what the knight does when left alone. `HOLD`: how the sword is carried.
+- `SIZE` in `src/golem.js`: how big golems are.
 - `LOSSES` and `Golem.lose` in `src/golem.js`: when golems lose parts, and which.
 - `Hero.hang` in `src/hero.js`: how the greatsword droops and drags. `scar` and `groove` in `src/fx.js`: the marks it leaves.
 - `cut` in each blow in `src/hero.js`: the path of the blade. `Hero.follow` works the body out from it. `src/cleave.js`: slicing, slicing again, falling and tumbling. `G.grab`, `G.release` and `G.pelt` in `src/main.js`: picking up and throwing.

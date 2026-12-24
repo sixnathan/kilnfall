@@ -11,10 +11,11 @@ const lathe = (pts, n = 9) => new T.LatheGeometry(closed(pts), n);
    then the rest of that arm, a leg, its head, or a slab of its belly. What is left has to manage: a golem with one leg hops on a crutch
    of an arm, with none it hauls itself along, without a head it gropes about, and with no arms left it throws its whole body. */
 const LOSSES = [.88, .75, .62, .49, .36, .23, .1], TAU = Math.PI * 2;
+const SIZE = 1.75; // an ordinary golem stands well over twice as tall as the knight, and a giant taller than a kiln
 export class Golem {
   constructor(scene, x, z, s = 1) {
-    this.scene = scene; this.s = s; this.boss = s > 1.4; this.r = 1.0 * s; this.pos = V(x, height(x, z), z); this.face = Math.atan2(-x, -z);
-    this.hp = this.max = this.boss ? 60 : 18; this.post = 0; this.postMax = this.boss ? 18 : 8; this.calm = 9; this.state = 'asleep'; this.t = 0; this.up = 0; this.phase = rnd(6); this.cool = rnd(.3, 1); this.flash = 0; this.push = V(); this.lean = 0;
+    this.scene = scene; this.boss = s > 1.4; s *= SIZE; this.s = s; this.r = 1.0 * s; this.pos = V(x, height(x, z), z); this.face = Math.atan2(-x, -z);
+    this.hp = this.max = this.boss ? 76 : 24; this.post = 0; this.postMax = this.boss ? 18 : 8; this.calm = 9; this.state = 'asleep'; this.t = 0; this.up = 0; this.phase = rnd(6); this.cool = rnd(.3, 1); this.flash = 0; this.push = V(); this.lean = 0;
     const g = this.g = new T.Group(); g.scale.setScalar(s); g.rotation.order = 'YXZ'; scene.add(g);
     this.clay = mat(this.boss ? 0x2a7d86 : C.clay, { emissive: 0xffa060, emissiveIntensity: 0 }); const band = mat(this.boss ? C.scarf : C.glaze), dark = mat(C.clayDark);
     this.glow = new T.MeshBasicMaterial({ color: C.ember });
@@ -74,18 +75,18 @@ export class Golem {
     const dx = hero.pos.x - this.pos.x, dz = hero.pos.z - this.pos.z, dist = Math.hypot(dx, dz), want = Math.atan2(dx, dz), alive = hero.state !== 'dead';
     let walk = 0, turn = 0; const quick = this.boss && this.hp < this.max / 2 ? 1.35 : 1;
     switch (this.state) {
-      case 'asleep': if (alive && dist < (this.boss ? 14 : 8.5)) { this.go('waking'); g.sound('wake'); } break;
+      case 'asleep': if (alive && dist < (this.boss ? 17 : 11)) { this.go('waking'); g.sound('wake'); } break;
       case 'waking': this.up = smooth(clamp(this.t / 1.1)); turn = 2; if (this.t > 1.2) this.go('stalk'); break;
       case 'stalk': turn = 3.2; this.cool -= dt * quick; if (!alive || !g.fight) break;
-        if (dist > this.r + 1.7) walk = (this.boss ? 2.5 : 2.1) * quick;
+        if (dist > this.r + 1.7) walk = (this.boss ? 3.1 : 2.6) * quick;
         // only two golems may swing at once; the rest keep circling
         if (this.cool < 0 && (dist < this.r + 2.3 || (dist > this.r + 4 && dist < this.r + 8 && Math.random() < dt)) && g.attackers() < 2) { this.go(dist > this.r + 3 ? 'rush' : Math.random() < .5 ? 'slam' : 'sweep'); this.side = Math.random() < .5 ? -1 : 1; if (this.armed.length === 1) this.side = -this.armed[0].k; g.sound('groan'); } break;
       case 'slam': { const hitAt = .85 / quick; if (this.t < hitAt * .75) turn = 3.5;
-        if (!this.done && this.t > hitAt) { this.done = true; const p = V(Math.sin(this.face), 0, Math.cos(this.face)).multiplyScalar(1.7 * this.s).add(this.pos); g.shock(this, p, 2.7 * this.s, this.boss ? 2 : 1); }
+        if (!this.done && this.t > hitAt) { this.done = true; const p = V(Math.sin(this.face), 0, Math.cos(this.face)).multiplyScalar(1.7 * this.s).add(this.pos); g.shock(this, p, 2.1 * this.s, this.boss ? 2 : 1); }
         if (this.t > hitAt + .85) { this.go('stalk'); this.cool = rnd(.7, 1.6); } break; }
-      case 'sweep': { const a = .65 / quick; if (this.t < a) turn = 3; else if (this.t < a + .25) { walk = 3; const rel = Math.abs(angDiff(this.face, want)); if (!this.done && dist < this.r + 1.75 * this.s && rel < 1.7) { this.done = g.strike(this, 1, 4, 1.9 * this.s); } }
+      case 'sweep': { const a = .65 / quick; if (this.t < a) turn = 3; else if (this.t < a + .25) { walk = 3; const rel = Math.abs(angDiff(this.face, want)); if (!this.done && dist < this.r + 1.25 * this.s && rel < 1.7) { this.done = g.strike(this, 1, 4, 2.2); } }
         if (this.t > a + .8) { this.go('stalk'); this.cool = rnd(.5, 1.3); } break; }
-      case 'rush': if (this.t < .7) turn = 4; else if (this.t < 1.25) { walk = 13; if (!this.done && dist < this.r + .9) this.done = g.strike(this, 1, 9, 2.6 * this.s, true); }
+      case 'rush': if (this.t < .7) turn = 4; else if (this.t < 1.25) { walk = 13; if (!this.done && dist < this.r + .9) this.done = g.strike(this, 1, 9, 2.4, true); }
         if (this.t > 1.9) { this.go('stalk'); this.cool = rnd(.8, 1.6); } break;
       case 'recoil': if (this.t > .75) this.go('stalk'); break;
       case 'stagger': if (this.t > 2.4) { this.go('stalk'); this.post = this.postMax * .6; // missed your chance: it stands up still shaken
