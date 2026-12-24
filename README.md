@@ -1,6 +1,6 @@
 # Kilnfall
 
-A sword-fighting sandbox in chunky pixels. You are a small cat with a sword in its teeth. The pots have got up and walked.
+A sword-fighting sandbox in chunky pixels. You are a sleek black cat with a greatsword in its teeth. The pots have got up and walked.
 
     npm run dev
 
@@ -22,15 +22,20 @@ Then open http://localhost:5173. There is no build step and nothing to install: 
 
 There are gamepad and touch controls too.
 
-Leave the cat alone for a few seconds and it sits, washes, stretches and goes to sleep. The bars show only when they matter.
+Leave the cat alone for a few seconds and it sits, washes, stretches and goes to sleep. Golems have no health bars: their clay blackens as they are hurt, and they tremble when their posture is about to break.
+
+## The basin
+
+Paths lead from the round courtyard to a pond with stepping dishes and a blossom tree, a stepped rock to climb, a broken bridge with gaps to leap, and the ribs of a giant pot to run through. Anything flat can be stood on. Pots can be smashed, and come back when you have gone. Golems cannot climb.
 
 ## Rules of the fight
 
-- **String:** all five slashes, and the two in the air, share one timing, reach and arc. The fifth hits twice as hard.
+- **Weight:** every blow coils, holds, lets go, carries through and recovers. Slashes land 0.42 s after the click, air slashes 0.25 s, heavies about 0.65 s.
+- **String:** all five slashes share one timing, reach and arc. The fifth hits twice as hard and takes longest to recover from.
 - **Heavies** (R with a direction): left whirl (A), right whirl (D), pounce (W), backflip (S), front-flip slam (none). In the air, R dives.
 - **Parry:** a golem's eyes flash white just before a blow lands. Parry within 0.2 s and your next slash hits double. Hasty presses shrink the window to 0.13 s, 0.07 s, then nothing; half a second's calm or a clean parry restores it.
-- **Posture** (yellow bar): blocking fills yours, and a full bar leaves you open for 1.2 s. A parry can never break you. It drains after 1 s without a blow, twice as fast while you hold block, and more slowly the more hurt you are. It does not drain while you attack, run or dodge.
-- **Golem posture:** slashes, heavies and parries fill it. A broken golem is open for 2.4 s, and heavies do 2.5 times the damage. Miss the chance and it gets up still shaken.
+- **Posture** (yellow line under your health): blocking fills yours, and a full bar leaves you open for 1.2 s. A parry can never break you. It drains after 1 s without a blow, twice as fast while you hold block, and more slowly the more hurt you are. It does not drain while you attack, run or dodge.
+- **Golem posture:** slashes, heavies and parries fill it. A broken golem is open for 2.4 s, and heavies do 2.5 times their damage. Miss the chance and it gets up still shaken.
 - **Dodge:** 0.5 s long, and safe for the first 0.4 s.
 - **Feint:** parry during your own wind-up.
 - **Teal eyes:** a rush that cannot be blocked. Dodge or jump.
@@ -41,6 +46,7 @@ Leave the cat alone for a few seconds and it sits, washes, stretches and goes to
 - `Golem.update` in `src/golem.js`: attacks and wind-ups.
 - `Hero.draw` and `Hero.rest` in `src/hero.js`: gaits, turning, tail, and what the cat does when left alone.
 - `src/skin.js`: the single smooth skin drawn over the body, legs and tail.
+- `src/land.js`: the ground, what can be stood on, and collisions. `src/places.js`: the landmarks, pots, banners and birds.
 - `C` in `src/util.js`: colours. The outline shader is in `src/main.js`.
 
 `.mcp.json` registers the REA reverse-engineering server for Claude Code. The game does not use it.

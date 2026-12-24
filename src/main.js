@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { V, C, clamp, damp, spring, angDiff, rnd } from './util.js';
-import { build, height, uniforms, solids } from './world.js';
+import { build, uniforms } from './world.js';
+import { height, floor, solids, sight, wet, POND } from './land.js';
 import { Hero } from './hero.js';
 import { Golem } from './golem.js';
 import { FX, Sound } from './fx.js';
@@ -53,26 +54,29 @@ function gamepad() { const p = navigator.getGamepads?.()?.find?.(Boolean); if (!
   on('a', 2, () => down(), up); on('h', 3, () => heavy()); on('p', 4, parry, () => guard = false); on('d', 1, () => press.dodge = true); on('j', 0, () => press.jump = true); pad.sprint = b(10) || b(6); }
 
 /* The sandbox */
-let stop = 0, shake = 0, golems = [], hurtFx = 0, clock = 0, sprintCam = 0, punch = 0, tilt = 0, big = 6, focus = null;
+let stop = 0, shake = 0, golems = [], hurtFx = 0, clock = 0, sprintCam = 0, punch = 0, tilt = 0, kick = { x: { x: 0, v: 0 }, y: { x: 0, v: 0 }, z: { x: 0, v: 0 } }, big = 6, room = 1, loft = 0, splash = 0, focus = null;
 $('hp').innerHTML = '<i></i>'.repeat(hero.max); const ui = () => { [...$('hp').children].forEach((e, i) => e.className = i < hero.hp ? '' : 'off'); $('hp').ariaLabel = `Health ${Math.max(0, hero.hp)} of ${hero.max}`; };
 function spawn(s = 1, at) { if (golems.length >= 8) return; let x, z, n = 0; do { const a = yaw + rnd(-.8, .8), r = rnd(9, 14); [x, z] = at || [hero.pos.x + Math.sin(a) * r, hero.pos.z + Math.cos(a) * r]; if (Math.hypot(x, z) > 40) { x *= .5; z *= .5; } } while (!at && ++n < 20 && solids.some(o => Math.hypot(o.x - x, o.z - z) < o.r + 2)); const g = new Golem(scene, x, z, s); if (!at) g.go('waking'); golems.push(g); return g; }
 function peace() { G.fight = !G.fight; snd.play(G.fight ? 'wake' : 'block'); }
 function clear() { golems.forEach(g => g.dispose()); golems = []; }
 const G = {
   fight: true, ui, get golems() { return golems; }, sound: (n, a) => snd.play(n, a), trail: (a, b, h) => fx.trail(a, b, h),
-  dust: (p, n) => fx.burst('puffs', p, Math.ceil(n * .6), 2.4, .13, .5, [0xf7cfa4, 0xffe3c2]), attackers: () => golems.filter(g => g.busy).length,
+  dust: (p, n) => fx.burst('puffs', p, Math.ceil(n * .6), 2.4, .13, .5, wet(p) ? [0x8fd3c8, 0xc4ece2] : [0xf7cfa4, 0xffe3c2]), attackers: () => golems.filter(g => g.busy).length,
   nearest(max) { let best = null, bs = 1e9; for (const g of golems) { if (g.state === 'dead') continue; const d = g.pos.distanceTo(hero.pos) - g.r, a = Math.abs(angDiff(hero.face, Math.atan2(g.pos.x - hero.pos.x, g.pos.z - hero.pos.z))), s = d + a * 1.2; if (d < max && s < bs) { bs = s; best = g; } } return best; },
-  cut(b, t, m, h) { for (const g of golems) { if (h.hits.has(g) || g.state === 'dead') continue; for (let i = 0; i <= 1; i += .25) { const p = b.clone().lerp(t, i); if (Math.hypot(p.x - g.pos.x, p.z - g.pos.z) < g.r + .12 && p.y < g.pos.y + 3.2 * g.s) { h.hits.add(g); if (g.hit(m, h.pos, h.boost, G)) G.impact(p, m, g, h.boost); break; } } } },
+  cut(b, t, m, h) { for (const q of world.pots) if (!q.gone) for (let i = 0; i <= 1; i += .2) { const p = b.clone().lerp(t, i); if (Math.hypot(p.x - q.x, p.z - q.z) < q.r + .15 && Math.abs(p.y - q.y) < 1.4) { G.smash(q); break; } } for (const g of golems) { if (h.hits.has(g) || g.state === 'dead') continue; for (let i = 0; i <= 1; i += .25) { const p = b.clone().lerp(t, i); if (Math.hypot(p.x - g.pos.x, p.z - g.pos.z) < g.r + .12 && p.y < g.pos.y + 3.2 * g.s) { h.hits.add(g); if (g.hit(m, h.pos, h.boost, G)) G.impact(p, m, g, h.boost); break; } } } },
+  /** The instant a blow is let go: the air, the stamp of the front foot, and the camera dragged after the blade. */
+  heave(m, h) { snd.play(m.heavy || m.last ? 'great' : 'swing', m.side < 0 ? 1 : 0); snd.play('pad'); if (h.y < .05) G.dust(h.pos, m.heavy ? 4 : 2); const w = m.heavy || m.last ? 1.5 : 1; kick.x.v += (m.side || 0) * -4.2 * w; kick.y.v += (m.side ? -1 : -4.4) * w; kick.z.v += 2.6 * w; },
   thud(p) { snd.play('step'); shake = Math.max(shake, .16); fx.ring(p, 1.7, 0xffe3c2); },
   /** The string's one shared hit shape: a wedge in front of the cat. */
-  arc(m, h) { for (const g of golems) { if (h.hits.has(g) || g.state === 'dead') continue; const dx = g.pos.x - h.pos.x, dz = g.pos.z - h.pos.z, d = Math.hypot(dx, dz) || .1; if (d - g.r > m.range || Math.abs(angDiff(h.face, Math.atan2(dx, dz))) > m.arc || h.y > 3.2 * g.s) continue;
+  arc(m, h) { for (const q of world.pots) if (!q.gone) { const dx = q.x - h.pos.x, dz = q.z - h.pos.z, d = Math.hypot(dx, dz); if (d - q.r < m.range && Math.abs(angDiff(h.face, Math.atan2(dx, dz))) < m.arc && Math.abs(q.y - h.pos.y - h.y) < 1.8) G.smash(q); } for (const g of golems) { if (h.hits.has(g) || g.state === 'dead') continue; const dx = g.pos.x - h.pos.x, dz = g.pos.z - h.pos.z, d = Math.hypot(dx, dz) || .1; if (d - g.r > m.range || Math.abs(angDiff(h.face, Math.atan2(dx, dz))) > m.arc || h.over(g) > 3.2 * g.s) continue;
     h.hits.add(g); if (g.hit(m, h.pos, h.boost, G)) G.impact(V(g.pos.x - dx / d * g.r, h.pos.y + h.y + .85, g.pos.z - dz / d * g.r), m, g, h.boost); } },
-  impact(p, m, g, boost = 1) { focus = g; punch = Math.max(punch, 2 + m.dmg * boost * 2.2); stop = Math.max(stop, m.stop * (boost > 1 ? 1.5 : 1)); shake = Math.max(shake, .08 + m.dmg * .06); snd.play('clink'); fx.burst('shards', p, 4 + m.dmg * 4 | 0, 6, .16, 1.1, [g.boss ? 0x2a7d86 : C.clay, C.clayDark, C.glaze]); fx.burst('sparks', p, 5 * boost, 6, .07, .22, [C.apricot, C.ember]); if (boost > 1) fx.ring(p, 2, C.scarf); },
-  land(h, m) { const p = V(Math.sin(h.face), 0, Math.cos(h.face)).multiplyScalar(m.dive ? .8 : 1.7).add(h.pos); p.y = height(p.x, p.z) + .1; G.dust(p, 12); shake = Math.max(shake, .36); snd.play('boom'); fx.ring(p, m.slam, C.scarf); for (const g of golems) if (!h.hits.has(g) && g.state !== 'dead' && g.pos.distanceTo(p) < m.slam + g.r * .5) { h.hits.add(g); const q = g.pos.clone(); q.y += 1; if (g.hit({ ...m, dmg: 2, heavy: 0 }, h.pos, h.boost, G)) G.impact(q, m, g); } },
+  impact(p, m, g, boost = 1) { focus = g; punch = Math.max(punch, 2 + m.dmg * boost * 2.2); stop = Math.max(stop, m.stop * (boost > 1 ? 1.5 : 1)); shake = Math.max(shake, .08 + m.dmg * .06); snd.play('clink'); if (m.dmg * boost > 3) snd.play('boom'); kick.z.v += 3 + m.dmg * boost * .8; kick.x.v += (m.side || 0) * -3; fx.burst('shards', p, 4 + m.dmg * 4 | 0, 6, .16, 1.1, [g.boss ? 0x2a7d86 : C.clay, C.clayDark, C.glaze]); fx.burst('sparks', p, 5 * boost, 6, .07, .22, [C.apricot, C.ember]); if (boost > 1) fx.ring(p, 2, C.scarf); },
+  land(h, m) { const p = V(Math.sin(h.face), 0, Math.cos(h.face)).multiplyScalar(m.dive ? .8 : 1.7).add(h.pos); p.y = floor(p.x, p.z, h.pos.y + .5) + .1; G.dust(p, 12); shake = Math.max(shake, .36); snd.play('boom'); fx.ring(p, m.slam, C.scarf); for (const g of golems) if (!h.hits.has(g) && g.state !== 'dead' && g.pos.distanceTo(p) < m.slam + g.r * .5) { h.hits.add(g); const q = g.pos.clone(); q.y += 1; if (g.hit({ ...m, dmg: 2, heavy: 0 }, h.pos, h.boost, G)) G.impact(q, m, g); } },
+  smash(q) { q.gone = clock + 25; q.solid.top = -99; q.o.visible = false; const p = V(q.x, q.y + q.r, q.z); snd.play('pot'); fx.burst('shards', p, 11, 5.5, .15, 1.2, [q.col, C.clayDark, q.col]); stop = Math.max(stop, .04); punch = Math.max(punch, 1.5); },
   shock(g, p, r, n) { p.y = height(p.x, p.z); snd.play('boom'); fx.ring(p, r, C.ember); G.dust(p, 12); fx.burst('shards', p, 8, 5, .14, .8, [0xc97a5a, 0xf2b98a]); shake = Math.max(shake, .38 * clamp(1.6 - hero.pos.distanceTo(p) / 14)); if (hero.pos.distanceTo(p) < r + .2) G.strike(g, n, 5, .7); },
   /** One blow on the hero. Returns true once the blow is spent. */
   strike(g, dmg, post, clear, unblockable) {
-    if (hero.y > clear) return false; const r = hero.take(g.pos, dmg, post, unblockable), at = V(Math.sin(hero.face), .75, Math.cos(hero.face)).add(hero.pos); if (r === 'miss') return !!unblockable; focus = g; // a rush that has been dodged once is spent
+    if (hero.over(g) > clear) return false; const r = hero.take(g.pos, dmg, post, unblockable), at = V(Math.sin(hero.face), .75, Math.cos(hero.face)).add(hero.pos); if (r === 'miss') return !!unblockable; focus = g; // a rush that has been dodged once is spent
     if (r === 'parry') { g.parried(G); snd.play('parry'); stop = .13; shake = .2; fx.burst('sparks', at, 16, 9, .09, .32, [C.glaze, C.scarf]); fx.ring(hero.pos, 2.6, C.glaze); }
     else if (r === 'block') { snd.play('block'); stop = .05; shake = .22; fx.burst('sparks', at, 8, 6, .09, .3, [C.scarf, C.ember]); }
     else { if (r === 'broke') snd.play('crack'); else snd.play('hurt'); stop = .09; shake = .45; hurtFx = 1; ui(); } return true; },
@@ -88,15 +92,19 @@ function tick(real) {
   const touchRun = Object.values(touches).some(t => t.move) && Math.hypot(stick.x, stick.y) > .98;
   const inp = { x: Math.sin(yaw) * my - Math.cos(yaw) * mx, z: Math.cos(yaw) * my + Math.sin(yaw) * mx, yaw, sprint: !!(k('ShiftLeft') || k('ShiftRight') || pad.sprint || touchRun), held: holding, guard, ...press }; for (const n in press) delete press[n];
   const n = Math.max(1, Math.ceil(real * 120 - .01)); // small equal steps: the same motion whatever the display does
-  for (let i = 0; i < n; i++) { hero.update(dt / n, inp, G); golems.forEach(g => g.update(dt / n, hero, G)); for (const e of ['slash', 'heavy', 'parry', 'dodge', 'jump']) delete inp[e]; } golems = golems.filter(g => !g.gone); fx.update(dt, real); uniforms.time.value = clock; uniforms.hero.value.copy(hero.pos);
-  $('hud').style.opacity = hero.hp < hero.max || hero.post > .1 || G.nearest(9) ? 1 : 0; $('post').style.width = clamp(hero.post / hero.postMax) * 100 + '%';
-  if (focus && (focus.state === 'dead' || focus.pos.distanceTo(hero.pos) > 18)) focus = null; const f = focus || G.nearest(9); $('foe').style.visibility = f ? 'visible' : 'hidden'; if (f) { $('fh').style.width = clamp(f.hp / f.max) * 100 + '%'; $('fp').style.width = clamp(f.state === 'stagger' ? 1 : f.post / f.postMax) * 100 + '%'; }
+  for (let i = 0; i < n; i++) { hero.update(dt / n, inp, G); golems.forEach(g => g.update(dt / n, hero, G)); for (const e of ['slash', 'heavy', 'parry', 'dodge', 'jump']) delete inp[e]; } golems = golems.filter(g => !g.gone); fx.update(dt, real); world.alive(clock); for (const q of world.pots) if (q.gone && clock > q.gone && Math.hypot(q.x - hero.pos.x, q.z - hero.pos.z) > 8) { q.gone = 0; q.solid.top = q.top; q.o.visible = true; } if (wet(hero.pos) && hero.y < .05 && Math.hypot(hero.vel.x, hero.vel.z) > 2 && clock > splash) { splash = clock + .13; const p = hero.pos.clone(); p.y = POND.water - .01; G.dust(p, 3); } uniforms.time.value = clock; uniforms.hero.value.copy(hero.pos);
+  $('hud').style.opacity = hero.hp < hero.max || hero.post > .1 || G.nearest(9) ? 1 : 0; $('post').style.opacity = hero.post > .15 ? 1 : 0; $('post').style.width = clamp(hero.post / hero.postMax) * 100 + '%';
+  if (focus && (focus.state === 'dead' || focus.pos.distanceTo(hero.pos) > 18)) focus = null;
   // the faster the cat runs, the further back and lower the camera hangs
   const tg = G.nearest(7), pull = spring(near, tg ? .2 : 0, 3, real), foc = hero.pos.clone(), sp = Math.hypot(hero.vel.x, hero.vel.z); if (tg) foc.lerp(tg.pos, pull); else near.x = near.v = 0; foc.x += hero.vel.x * .15; foc.z += hero.vel.z * .15; foc.y = hero.pos.y + .85 + hero.y * .6; sprintCam = spring(far, clamp((sp - 6) / 4) * (hero.state === 'move' ? 1 : .5), 2.4, real);
-  ['x', 'y', 'z'].forEach(a => camT[a] = spring(eye[a], foc[a], a === 'y' ? 7 : 11, real)); const D = (big = damp(big, tg?.boss ? 9 : 6, 2, real)) + sprintCam * 2.2, py = Math.max(.02, pitch - sprintCam * .1), cp = V(camT.x - Math.sin(yaw) * Math.cos(py) * D, camT.y + Math.sin(py) * D, camT.z - Math.cos(yaw) * Math.cos(py) * D); cp.y = Math.max(cp.y, height(cp.x, cp.z) + .5); camP.copy(cp);
+  ['x', 'y', 'z'].forEach(a => camT[a] = spring(eye[a], foc[a], a === 'y' ? 7 : 11, real)); const D = (big = damp(big, tg?.boss ? 9 : 6, 2, real)) + sprintCam * 2.2, py = Math.max(.02, pitch - sprintCam * .1), cp = V(camT.x - Math.sin(yaw) * Math.cos(py) * D, camT.y + Math.sin(py) * D, camT.z - Math.cos(yaw) * Math.cos(py) * D); cp.y = Math.max(cp.y, height(cp.x, cp.z) + .5); // with a wall behind the cat the camera first looks for a clear view from higher up, and only then comes closer
+  let see = sight(camT, cp), climb = 0; const over = a => { const q = Math.min(1.25, py + a); return V(camT.x - Math.sin(yaw) * Math.cos(q) * D, camT.y + Math.sin(q) * D, camT.z - Math.cos(yaw) * Math.cos(q) * D); };
+  for (let a = .2; see < .75 && a < 1.2 - py; a += .2) { const s = sight(camT, over(a)); if (s > see + .08) { see = s; climb = a; } }
+  loft = damp(loft, climb, climb > loft ? 7 : 2.5, real); if (loft > .01) { cp.copy(over(loft)); cp.y = Math.max(cp.y, height(cp.x, cp.z) + .5); see = sight(camT, cp); } see = Math.max(see, .3);
+  room = see < room ? damp(room, see, 14, real) : damp(room, see, 3, real); camP.copy(camT).lerp(cp, room);
   punch = damp(punch, 0, 9, real); const fov = 52 + sprintCam * 9 - Math.min(punch * .6, 7); // the lens jumps in on a hit and the frame leans with the swing
   tilt = damp(tilt, hero.state === 'swing' ? hero.pose[5] * .04 : 0, 10, real); if (Math.abs(cam.fov - fov) > .05) { cam.fov = fov; cam.updateProjectionMatrix(); }
-  shake = damp(shake, 0, 8, real); cam.position.copy(camP).add(V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(shake * .22)); cam.lookAt(camT); cam.rotateZ(tilt);
+  shake = damp(shake, 0, 8, real); for (const a of 'xyz') spring(kick[a], 0, 11, real); cam.position.copy(camP).add(V(Math.cos(yaw) * -kick.x.x + Math.sin(yaw) * kick.z.x, kick.y.x, Math.sin(yaw) * kick.x.x + Math.cos(yaw) * kick.z.x)).add(V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(shake * .22)); cam.lookAt(camT); cam.rotateZ(tilt - kick.x.x * .1);
   world.sky.position.copy(cam.position); world.sun.target.position.copy(hero.pos); world.sun.position.copy(hero.pos).add(V(-22, 24, 20)); hurtFx = damp(hurtFx, 0, 4, real); post.uniforms.hurt.value = hurtFx * .7;
 }
 function draw() { R.setRenderTarget(rt); R.render(scene, cam); R.setRenderTarget(null); R.render(quadS, quadC); }

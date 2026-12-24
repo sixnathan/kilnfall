@@ -1,0 +1,45 @@
+import { clamp, lerp, smooth } from './util.js';
+
+/* The lie of the land: how high the ground is, what can be stood on, and what is in the way.
+   Nothing is drawn here; places.js and world.js draw what this describes. */
+
+export const RADIUS = 44;
+export const POND = { x: -15, z: 25, r: 8.5 };
+const rolling = (x, z) => {
+  const r = Math.hypot(x, z), h = Math.sin(x * .13 + 1) * Math.cos(z * .11) * .95 + Math.sin(x * .05 - z * .07) * 1.05;
+  return h * clamp((r - 6) / 9) + smooth(clamp((r - RADIUS) / 26)) * (6.5 + Math.sin(Math.atan2(z, x) * 5) * 1.6); // long dunes roll up out of the basin
+};
+POND.bank = rolling(POND.x, POND.z); POND.water = POND.bank - .3;
+/** The bare ground. */
+export function height(x, z) {
+  const h = rolling(x, z), d = Math.hypot(x - POND.x, z - POND.z); if (d > POND.r + 6) return h;
+  return lerp(POND.bank, h, smooth(clamp((d - POND.r) / 6))) - .6 * smooth(clamp((POND.r - d) / 2.5));
+}
+export const wet = p => Math.hypot(p.x - POND.x, p.z - POND.z) < POND.r - .6 && p.y < POND.water;
+
+export const solids = []; // round things: { x, z, r, top }. With no top they go up for ever. A neck is where a kiln narrows
+export const decks = []; // flat spans: { x, z, w, d, top }. You pass under them and land on them
+const STEP = .36; // as high as the cat climbs without jumping
+
+/** The highest thing at this spot that is not above y. */
+export function floor(x, z, y) {
+  let f = height(x, z);
+  for (const s of solids) if (s.top <= y && s.top > f && Math.hypot(x - s.x, z - s.z) < s.r) f = s.top;
+  for (const k of decks) if (k.top <= y && k.top > f && Math.abs(x - k.x) < k.w / 2 && Math.abs(z - k.z) < k.d / 2) f = k.top;
+  return f;
+}
+export const footing = (x, z, y) => floor(x, z, y + STEP);
+/** Push a circle at height y out of whatever stands there, and in from the rim. Returns the wall's normal if it touched one. */
+export function collide(p, r, y = p.y) {
+  let n = null;
+  for (const s of solids) { if (y >= s.top - STEP) continue; const dx = p.x - s.x, dz = p.z - s.z, d = Math.hypot(dx, dz) || .01, m = s.r + r;
+    if (d < m) { n = { x: dx / d, z: dz / d, top: s.top ?? 99 }; p.x = s.x + dx / d * m; p.z = s.z + dz / d * m; } }
+  const d = Math.hypot(p.x, p.z); if (d > RADIUS - 1) { p.x *= (RADIUS - 1) / d; p.z *= (RADIUS - 1) / d; }
+  return n;
+}
+/** How much of the way from a to b is open, for the camera. */
+export function sight(a, b) {
+  for (let i = 1; i <= 24; i++) { const t = i / 24, x = lerp(a.x, b.x, t), y = lerp(a.y, b.y, t), z = lerp(a.z, b.z, t);
+    for (const s of solids) if (s.r > .7 && y < (s.top ?? 99) + .1 && Math.hypot(x - s.x, z - s.z) < (y > s.neck ? s.r * .42 : s.r) + .3) return Math.max(.16, (i - 1) / 24); }
+  return 1;
+}

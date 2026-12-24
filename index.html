@@ -13,16 +13,14 @@ html,body{height:100%;overflow:hidden;background:#3a2348;color:#fff0d9;user-sele
 canvas{position:fixed;left:0;top:0;image-rendering:pixelated;touch-action:none;outline:none}
 #hud{transition:opacity .6s;position:fixed;left:20px;top:18px;pointer-events:none}
 #hp{display:flex;gap:7px}#hp i{width:18px;height:24px;background:#54d0c0;border:3px solid #3a2348;border-radius:9px 9px 4px 4px}#hp i.off{background:#3a234877}
-.bar{height:10px;background:#3a2348;padding:3px;margin-top:6px}.bar b{display:block;height:100%;width:0;background:#ffd23f}#hud .bar{width:143px}
-#foe{position:fixed;left:50%;top:16px;width:min(300px,42vw);transform:translateX(-50%);pointer-events:none;visibility:hidden}#fh{background:#ff8a3c!important}#foe .bar+.bar{margin-top:0;padding-top:0}
+#post{height:5px;width:0;margin-top:7px;border-radius:3px;background:#ffd23f;transition:opacity .3s}#line{width:143px}
 .touch{position:fixed;width:76px;height:76px;border-radius:50%;border:0;opacity:.8;display:none;touch-action:none}body.t .touch{display:block}.touch svg{width:40px;fill:none;stroke:#3a2348;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 #bA{right:20px;bottom:104px;background:#ffb45e}#bP{right:104px;bottom:60px;background:#54d0c0}#bD{right:20px;bottom:20px;background:#ffd23f}#bJ{right:104px;bottom:144px;background:#fff0d9}#bH{right:20px;bottom:188px;background:#e8705a}
 </style>
 </head>
 <body>
 <canvas id="c" tabindex="0"></canvas>
-<div id="hud"><div id="hp" role="img" aria-label="Health"></div><div class="bar"><b id="post"></b></div></div>
-<div id="foe"><div class="bar"><b id="fh"></b></div><div class="bar"><b id="fp"></b></div></div>
+<div id="hud"><div id="hp" role="img" aria-label="Health"></div><div id="line"><div id="post"></div></div></div>
 <button class="touch" id="bA" aria-label="Slash"><svg viewBox="0 0 24 24"><path d="M4 18C14 18 20 12 20 4"/></svg></button>
 <button class="touch" id="bH" aria-label="Heavy slash"><svg viewBox="0 0 24 24"><path d="M3 14C10 22 21 16 20 4M8 5l4 4"/></svg></button>
 <button class="touch" id="bP" aria-label="Parry"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/></svg></button>

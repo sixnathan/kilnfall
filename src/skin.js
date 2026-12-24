@@ -27,7 +27,7 @@ export class Skin {
     g.setAttribute('position', new T.BufferAttribute(new Float32Array(count * 3), 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(count * 3), 3));
     for (let i = 0; i < rings; i++) for (let j = 0; j < sides; j++) {
       colour(i / (rings - 1), j / sides * Math.PI * 2).toArray(cols, (i * sides + j) * 3);
-      if (i < rings - 1) { const k = (j + 1) % sides, p = i * sides + j, r = i * sides + k; ix.push(p, r, p + sides, r, r + sides, p + sides); }
+      if (i < rings - 1) { const k = (j + 1) % sides, p = i * sides + j, r = i * sides + k; ix.push(p, p + sides, r, r, p + sides, r + sides); }
     }
     g.setAttribute('color', new T.BufferAttribute(cols, 3)); g.setIndex(ix);
     this.mesh = new T.Mesh(g, material); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; parent.add(this.mesh);

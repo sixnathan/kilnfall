@@ -1,6 +1,6 @@
 import * as T from 'three';
-import { V, C, mat, mesh, soft, spring, clamp, lerp, smooth, damp, angDiff, dir, stretch, elbow, rnd } from './util.js';
-import { height, collide } from './world.js';
+import { V, C, mat, mesh, soft, spring, clamp, lerp, smooth, damp, angDiff, dir, elbow, rnd } from './util.js';
+import { height, footing, collide } from './land.js';
 import { Skin } from './skin.js';
 
 /* A small cat with a sword in its teeth. The blade is fixed to the head, so every slash is made by the whole body.
@@ -18,34 +18,40 @@ export const RULES = {
   postureWait: 1, postureRate: 2.4, guardRate: 2, byHealth: [.1, .33, .66, 1], // hurt cats recover posture slowly; holding guard doubles it
   broken: 1.2,
 };
+/* WEIGHT. Every blow has five parts: coil, load (it creeps on, held back), release (nearly all the travel in a tenth
+   of a second), carry (the blade drags the body past the mark) and recovery. Power is the contrast between them.
+   A pose is [spin, pitch, roll, lift, crouch, bend, head yaw, head pitch, head roll, forward, legs, sweep]. */
+
 /* THE STRING: click, click, click. A set order of five. All share LIGHT, so timing, reach and arc never change. */
-const LIGHT = { light: 1, live: [.17, .24], cancel: .38, dur: .64, dmg: 1, post: 1, stop: .05, push: 1.6, range: 2, arc: 1.2, lunge: [.07, .23, 1.3] };
+const LIGHT = { light: 1, live: [.42, .52], cancel: .74, dur: 1.12, dmg: 1.75, post: 1.75, stop: .09, push: 4, range: 2.3, arc: 1.25, lunge: [.36, .52, 1.7] };
 export const STRING = [
-  // 1. winds back to the right and whips round
-  { ...LIGHT, keys: [[0, [-.2, 0, 0, 0, .06, -.2, -.3, 0, 0, 0, 0, .4]], [.1, [-.8, -.04, -.2, 0, .18, -.6, -1.05, -.1, -.2, -.18, 0, .2]], [.2, [.35, .05, .15, .12, .04, .4, 1, 0, .1, .22, 0, 0]], [.29, [.95, .02, .22, .04, .12, .6, 1.15, 0, .1, .22, 0, 0]], [.64, [.4, 0, .05, 0, .1, .3, .7, 0, 0, .05, 0, .2]]] },
-  // 2. keeps turning: a full leaping spin
-  { ...LIGHT, keys: [[0, [.75, 0, .15, 0, .12, .5, .95, 0, .05, .14, 0, .1]], [.1, [2.9, .1, -.3, .42, 0, -.3, .1, .1, -.1, 0, .7, 0]], [.2, [6.6, .05, .2, .34, 0, .4, 1, 0, .1, .2, .5, 0]], [.31, [7.2, 0, .2, 0, .2, .55, 1.1, 0, .1, .2, 0, 0]], [.64, [TAU + .3, 0, .05, 0, .12, .2, .5, 0, 0, .04, 0, .2]]] },
-  // 3. springs off the ground and rolls in the air, the blade a wheel
-  { ...LIGHT, keys: [[0, [.4, 0, .05, 0, .16, .3, .6, 0, 0, .06, 0, .1]], [.09, [.1, .15, .4, .04, .24, 0, 0, .1, .2, -.12, .2, 0]], [.2, [0, .12, -2.7, .8, 0, 0, 0, 0, 0, .22, .8, 0]], [.3, [0, -.05, -4.9, .72, 0, 0, 0, 0, 0, .25, .8, 0]], [.42, [0, -.1, -TAU, .04, .2, 0, 0, 0, 0, .15, .2, 0]], [.64, [0, 0, -TAU, 0, .1, 0, 0, 0, 0, 0, 0, .2]]] },
-  // 4. rears right up with the blade overhead and drops it with all four feet
-  { ...LIGHT, thud: 1, keys: [[0, [0, 0, 0, 0, .14, 0, 0, 0, -.2, .08, 0, .1]], [.1, [0, 1.05, 0, .3, 0, 0, 0, .45, -1.5, -.16, .5, 0]], [.2, [0, .05, 0, .2, 0, 0, 0, -.75, -1.5, .24, .3, 0]], [.29, [0, -.22, 0, 0, .26, 0, 0, -1.15, -1.5, .28, 0, 0]], [.64, [0, -.05, 0, 0, .16, -.2, -.3, -.4, -.6, .06, 0, .2]]] },
-  // 5. coils to the floor, cuts, is carried round high in the air and lands in a held crouch
-  { ...LIGHT, thud: 1, last: 1, dmg: 2, post: 2, push: 6, stop: .12, cancel: .84, dur: 1.12, keys: [[0, [0, -.15, 0, 0, .22, -.1, -.15, -.7, -1, .15, 0, .1]], [.1, [-1.1, -.08, -.25, 0, .32, -.8, -1.15, -.1, -.2, -.26, 0, .1]], [.2, [.4, .1, .2, .3, 0, .5, 1.05, 0, .1, .26, .3, 0]], [.34, [3.8, .1, -.35, 1.05, 0, .1, .6, .1, 0, .2, .9, 0]], [.46, [6.2, 0, -.15, .75, 0, .2, .8, 0, 0, .15, .8, 0]], [.57, [TAU + .75, -.06, .12, 0, .32, .6, 1.1, .1, .1, .14, 0, 0]], [.84, [TAU + .7, -.06, .1, 0, .3, .55, 1.05, .12, .08, .12, 0, 0]], [1.12, [TAU, 0, 0, 0, .08, 0, 0, 0, 0, 0, 0, .35]]] },
+  // 1. the great cut: wound right round to the right, then thrown across
+  { ...LIGHT, side: 1, keys: [[0, [-.2, 0, 0, 0, .08, -.2, -.3, 0, 0, 0, 0, .4]], [.27, [-1.2, .08, -.28, 0, .2, -.85, -1.15, .1, -.25, -.28, 0, .15]], [.4, [-1.4, .1, -.34, 0, .27, -.97, -1.3, .12, -.3, -.38, 0, .1]], [.49, [.6, -.05, .28, .08, .05, .55, .95, -.05, .1, .3, 0, 0]], [.6, [1.4, -.1, .36, 0, .25, .88, 1.3, -.12, .15, .36, 0, 0]], [.76, [1.32, -.07, .27, 0, .24, .8, 1.22, -.1, .12, .3, 0, 0]], [1.12, [.4, 0, .05, 0, .1, .3, .7, 0, 0, .05, 0, .2]]] },
+  // 2. back the way it came, from the floor up over the shoulder
+  { ...LIGHT, side: -1, keys: [[0, [1, -.05, .2, 0, .2, .7, 1.1, -.1, .1, .15, 0, 0]], [.27, [1.6, -.14, .32, 0, .32, .95, 1.3, -.25, .15, -.2, 0, 0]], [.4, [1.75, -.17, .36, 0, .37, 1.02, 1.38, -.3, .18, -.3, 0, 0]], [.49, [-.2, .1, -.25, .16, 0, -.35, -.45, .15, -.35, .28, 0, 0]], [.6, [-1.05, .24, -.42, .04, .1, -.85, -1.15, .35, -.6, .32, 0, .1]], [.76, [-.95, .15, -.32, 0, .18, -.75, -1.05, .25, -.5, .25, 0, .1]], [1.12, [-.3, 0, -.05, 0, .1, -.2, -.4, 0, 0, .04, 0, .2]]] },
+  // 3. from high on the right down through the left foot
+  { ...LIGHT, side: 1, keys: [[0, [-.5, .05, -.1, 0, .12, -.4, -.6, .1, -.4, .05, 0, .1]], [.27, [-.85, .6, -.25, .12, .02, -.6, -.75, .5, -1.05, -.26, .1, .1]], [.4, [-.95, .74, -.3, .18, 0, -.68, -.85, .6, -1.15, -.34, .15, .1]], [.49, [.35, -.05, .22, .05, .12, .4, .6, -.55, -.85, .32, 0, 0]], [.6, [.85, -.24, .34, 0, .32, .7, 1, -.9, -.7, .38, 0, 0]], [.76, [.8, -.2, .28, 0, .31, .65, .95, -.85, -.65, .32, 0, 0]], [1.12, [.2, 0, .05, 0, .12, .1, .2, -.1, -.1, .06, 0, .2]]] },
+  // 4. sinks, and turns the whole body once round behind the blade
+  { ...LIGHT, side: 1, keys: [[0, [-.4, 0, -.05, 0, .16, -.3, -.5, 0, 0, 0, 0, .1]], [.27, [-1.35, -.05, -.25, 0, .33, -.9, -1.2, -.05, -.1, -.22, 0, .1]], [.38, [-1.5, -.06, -.3, 0, .38, -1, -1.3, -.08, -.1, -.3, 0, .05]], [.5, [2.6, .02, .3, .06, .2, .5, .95, 0, .1, .2, .1, 0]], [.64, [TAU + .9, -.05, .34, 0, .28, .85, 1.25, -.05, .12, .34, 0, 0]], [.8, [TAU + 1.1, -.05, .25, 0, .28, .8, 1.2, -.05, .1, .28, 0, 0]], [1.12, [TAU + .3, 0, .05, 0, .12, .2, .5, 0, 0, .04, 0, .2]]] },
+  // 5. the finisher: rears to full height, hangs there, and brings all of it down
+  { ...LIGHT, side: 0, thud: 1, last: 1, dmg: 3.5, post: 3.5, push: 9, stop: .17, cancel: 1.05, dur: 1.55, keys: [[0, [.2, 0, .05, 0, .2, .2, .3, 0, -.4, .05, 0, .1]], [.12, [0, -.12, 0, 0, .34, 0, 0, -.3, -1.2, -.1, 0, .05]], [.3, [0, 1.15, 0, .45, 0, 0, 0, .55, -1.5, -.2, .3, 0]], [.41, [0, 1.32, 0, .62, 0, 0, 0, .7, -1.5, -.24, .4, 0]], [.5, [0, -.1, 0, .12, .1, 0, 0, -.8, -1.5, .32, .1, 0]], [.57, [0, -.3, 0, 0, .4, 0, 0, -1.12, -1.5, .4, 0, 0]], [.95, [0, -.26, 0, 0, .36, 0, 0, -1.08, -1.45, .34, 0, 0]], [1.55, [0, 0, 0, 0, .12, 0, 0, -.1, -.2, .04, 0, .3]]] },
 ];
-/* IN THE AIR the same click is a downswing, or a thrust when a direction is held. Same timing and hit shape as the string. */
+/* IN THE AIR the same click is a downswing, or a thrust when a direction is held. Same reach and arc as the string, quicker to land. */
+const FLY = { ...LIGHT, air: 1, live: [.25, .35], cancel: .56, dur: .95 };
 const AIR = {
-  airDown: { ...LIGHT, air: 1, fall: .13, keys: [[.1, [0, 1, 0, 0, 0, 0, 0, .55, -1.5, -.12, .7, 0]], [.2, [0, -.6, 0, 0, 0, 0, 0, -.7, -1.5, .22, .2, 0]], [.3, [0, -.35, 0, 0, .2, 0, 0, -1.1, -1.5, .24, .1, 0]], [.44, [0, -.1, 0, 0, .26, 0, 0, -.8, -1.2, .12, 0, 0]]] }, // hangs, rears back, and comes down with the blade
-  airThrust: { ...LIGHT, air: 1, hang: .27, push: 3, lunge: [.1, .28, 4.2], keys: [[.1, [-.5, .2, 0, 0, .05, -.5, -.3, .1, 0, -.3, .9, 0]], [.19, [.3, -.02, 0, .05, 0, .3, 1.15, 0, 0, .3, -1, 0]], [.3, [.3, -.08, 0, 0, 0, .3, 1.15, -.05, 0, .25, -.9, 0]]] }, // gathers up, then one long line behind the point
+  airDown: { ...FLY, side: 0, fall: .22, lunge: [.18, .34, 1.4], keys: [[.13, [0, .95, 0, 0, 0, 0, 0, .5, -1.5, -.12, .7, 0]], [.23, [0, 1.2, 0, 0, 0, 0, 0, .7, -1.5, -.18, .8, 0]], [.31, [0, -.5, 0, 0, 0, 0, 0, -.7, -1.5, .24, .2, 0]], [.4, [0, -.35, 0, 0, .36, 0, 0, -1.12, -1.5, .3, 0, 0]], [.62, [0, -.28, 0, 0, .34, 0, 0, -1.05, -1.4, .24, 0, 0]]] }, // hangs, rears back, and comes down with the blade
+  airThrust: { ...FLY, side: 0, hang: .38, push: 6, lunge: [.21, .4, 4.8], keys: [[.12, [-.55, .2, 0, 0, .05, -.5, -.3, .1, 0, -.3, .9, 0]], [.22, [-.65, .25, 0, 0, .08, -.6, -.4, .12, 0, -.42, 1, 0]], [.29, [.3, -.02, 0, .05, 0, .3, 1.15, 0, 0, .4, -1, 0]], [.44, [.3, -.08, 0, 0, 0, .3, 1.15, -.05, 0, .32, -.9, 0]]] }, // gathers up, then one long line behind the point
 };
-/* HEAVIES: R plus a direction picks one. */
+/* HEAVIES: R plus a direction picks one. They land at about .7 s and cost as much again to recover from. */
+const HEAVY = { heavy: 1, dmg: 4.5, post: 4.5, stop: .16, push: 9, cancel: 1.16, dur: 1.6 };
 export const MOVES = {
-  leftH: { heavy: 1, dur: .95, live: [.29, .5], cancel: .68, dmg: 3, post: 3, stop: .1, push: 6, lunge: [.24, .46, 1.8], keys: [[.25, [-1.3, -.08, -.3, 0, .32, -.9, -1.2, -.1, -.2, -.25, 0, .1]], [.38, [2.4, .05, .25, .4, 0, .4, .9, 0, .1, .15, .6, 0]], [.52, [TAU + .7, 0, .25, .05, .18, .6, 1.1, 0, .1, .2, 0, 0]], [.74, [TAU + .5, 0, .1, 0, .2, .4, .9, 0, 0, .1, 0, 0]]] }, // flat whirl to the left
-  rightH: { heavy: 1, dur: .95, live: [.29, .5], cancel: .68, dmg: 3, post: 3, stop: .1, push: 6, lunge: [.24, .46, 1.8], keys: [[.25, [1.3, -.05, .25, 0, .32, .9, 1.2, 0, .2, -.2, 0, 0]], [.38, [-2, 0, -.4, .1, .1, -.3, 0, 0, -.3, .1, .3, 0]], [.52, [-TAU - .4, .1, -.3, .3, 0, -.5, -.6, .1, -.3, .1, .2, 0]], [.74, [-TAU - .2, 0, -.05, 0, .18, -.3, -.4, 0, 0, 0, 0, .1]]] }, // the other way, low then rising
-  thrustH: { heavy: 1, dur: .88, live: [.3, .48], cancel: .62, dmg: 3, post: 2, stop: .1, push: 4, lunge: [.27, .44, 5], keys: [[.25, [-.5, -.1, 0, 0, .34, -.5, -.3, 0, 0, -.38, 0, 0]], [.36, [.35, .06, 0, .3, 0, .3, 1.1, 0, 0, .3, -.8, 0]], [.52, [.3, -.06, 0, .02, .2, .3, 1.1, -.05, 0, .25, 0, 0]]] }, // one long pounce behind the point
-  riseH: { heavy: 1, dur: .85, live: [.26, .5], cancel: .5, dmg: 2.5, post: 4, stop: .09, push: 1, lunge: [.22, .38, 1], jump: [.25, 9.5], keys: [[.23, [0, -.3, 0, 0, .36, 0, 0, -.9, -1.5, -.15, 0, 0]], [.36, [0, 2.6, 0, .1, 0, 0, 0, .3, -1.5, .15, .5, 0]], [.52, [0, 5.4, 0, .05, 0, 0, 0, .2, -1.5, 0, .8, 0]], [.64, [0, TAU, 0, 0, 0, 0, 0, 0, -.6, 0, .3, 0]]] }, // backflip that drags the blade upward
-  downH: { heavy: 1, dur: 1.05, live: [.38, .56], cancel: .82, dmg: 4, post: 4, stop: .14, push: 8, hop: 1.9, slam: 3.1, land: .52, lunge: [.1, .5, 3.4], keys: [[.12, [0, -.1, 0, 0, .36, 0, 0, .1, -.6, -.2, 0, 0]], [.3, [0, -1.2, 0, 0, 0, 0, 0, .5, -1.5, 0, .9, 0]], [.52, [0, -TAU - .2, 0, 0, .2, 0, 0, -1.1, -1.5, .2, 0, 0]], [.78, [0, -TAU - .1, 0, 0, .32, 0, 0, -1, -1.5, .16, 0, 0]]] }, // front flip into a slam
-  plunge: { dur: .66, live: [.1, .4], cancel: .45, dmg: 2.5, post: 2.5, stop: .1, push: 4, dive: .2, slam: 2.2, lunge: [0, .2, .6], keys: [[.1, [0, .5, 0, 0, 0, 0, 0, .3, -1.5, 0, .8, 0]], [.2, [0, -1, 0, 0, 0, 0, 0, -.6, -1.5, .1, .8, 0]], [.4, [0, -.2, 0, 0, .34, 0, 0, -1, -1.5, .1, 0, 0]]] },
-  dart: { dur: .56, live: [.05, .26], cancel: .34, dmg: 2, post: 2, stop: .07, push: 0, ghost: 1, lunge: [.02, .26, 5], keys: [[.06, [0, 0, .2, .1, .1, -.2, -.3, 0, 0, 0, -.8, 0]], [.22, [0, 0, -.25, .15, 0, .1, .1, 0, 0, .15, -1, 0]], [.36, [0, 0, 0, 0, .22, .3, .3, 0, 0, 0, 0, .1]]] },
+  leftH: { ...HEAVY, side: 1, live: [.64, .9], lunge: [.58, .86, 2.2], keys: [[.32, [-1.5, .05, -.32, 0, .34, -.98, -1.25, .05, -.3, -.34, 0, .1]], [.6, [-1.85, .08, -.4, 0, .42, -1.1, -1.4, .08, -.35, -.46, 0, .05]], [.72, [1.2, 0, .3, .25, 0, .5, .95, 0, .1, .2, .3, 0]], [.88, [TAU + .7, -.05, .36, 0, .24, .85, 1.25, -.08, .12, .36, 0, 0]], [1.14, [TAU + .9, -.06, .3, 0, .32, .85, 1.25, -.1, .12, .32, 0, 0]]] }, // the great whirl, to the left
+  rightH: { ...HEAVY, side: -1, live: [.64, .9], lunge: [.58, .86, 2.2], keys: [[.32, [1.6, -.1, .32, 0, .36, .98, 1.3, -.2, .15, -.3, 0, 0]], [.6, [1.95, -.14, .4, 0, .44, 1.1, 1.42, -.28, .2, -.42, 0, 0]], [.72, [-1, 0, -.35, .2, .05, -.4, -.4, 0, -.25, .2, .25, 0]], [.88, [-TAU - .5, .22, -.45, .06, .1, -.85, -1.1, .32, -.6, .34, 0, .05]], [1.14, [-TAU - .55, .14, -.35, 0, .24, -.8, -1.05, .25, -.5, .28, 0, .08]]] }, // the other way, low then rising
+  thrustH: { ...HEAVY, side: 0, live: [.62, .84], lunge: [.6, .8, 5.4], keys: [[.32, [-.6, -.08, 0, 0, .38, -.6, -.4, 0, 0, -.42, 0, 0]], [.59, [-.72, -.1, 0, 0, .44, -.72, -.5, .02, 0, -.56, 0, 0]], [.7, [.35, .06, 0, .3, 0, .3, 1.1, 0, 0, .42, -1, 0]], [.88, [.3, -.08, 0, 0, .3, .3, 1.1, -.05, 0, .4, 0, 0]], [1.14, [.3, -.06, 0, 0, .3, .3, 1.1, -.05, 0, .34, 0, 0]]] }, // the pounce: everything behind the point
+  riseH: { ...HEAVY, side: 0, dmg: 3.8, post: 6, push: 2, cancel: .92, dur: 1.35, live: [.5, .8], lunge: [.44, .62, 1.2], jump: [.5, 9.5], keys: [[.28, [0, -.3, 0, 0, .4, 0, 0, -.95, -1.5, -.2, 0, 0]], [.47, [0, -.36, 0, 0, .46, 0, 0, -1.1, -1.5, -.28, 0, 0]], [.6, [0, 2.6, 0, .1, 0, 0, 0, .3, -1.5, .15, .5, 0]], [.78, [0, 5.4, 0, .05, 0, 0, 0, .2, -1.5, 0, .8, 0]], [.92, [0, TAU, 0, 0, 0, 0, 0, 0, -.6, 0, .3, 0]]] }, // backflip that drags the blade up out of the ground
+  downH: { ...HEAVY, side: 0, dmg: 6, post: 6, stop: .2, cancel: 1.24, dur: 1.75, live: [.68, .86], hop: 2.2, hopAt: .36, slam: 3.4, land: .8, lunge: [.36, .78, 3.4], keys: [[.2, [0, -.12, 0, 0, .4, 0, 0, .1, -.8, -.2, 0, 0]], [.36, [0, -.15, 0, 0, .46, 0, 0, .15, -1.2, -.26, 0, 0]], [.62, [0, -1.7, 0, 0, 0, 0, 0, .6, -1.5, 0, .9, 0]], [.8, [0, -TAU - .28, 0, 0, .3, 0, 0, -1.1, -1.5, .3, 0, 0]], [1.2, [0, -TAU - .22, 0, 0, .42, 0, 0, -1.05, -1.5, .28, 0, 0]]] }, // over the top and into the ground
+  plunge: { ...HEAVY, side: 0, dmg: 4, post: 4, dur: 1.05, live: [.1, .5], cancel: .7, dive: .24, slam: 2.6, lunge: [0, .24, .6], keys: [[.13, [0, .9, 0, 0, 0, 0, 0, .5, -1.5, 0, .8, 0]], [.24, [0, -1, 0, 0, 0, 0, 0, -.6, -1.5, .1, .8, 0]], [.36, [0, -.25, 0, 0, .42, 0, 0, -1.05, -1.5, .2, 0, 0]], [.66, [0, -.2, 0, 0, .4, 0, 0, -1, -1.5, .16, 0, 0]]] },
+  dart: { side: 1, dur: .85, live: [.12, .34], cancel: .5, dmg: 3, post: 3, stop: .1, push: 1, ghost: 1, lunge: [.1, .34, 5], keys: [[.1, [-.4, 0, .1, .05, .25, -.6, -.7, 0, 0, -.2, .3, .1]], [.24, [.3, 0, -.25, .15, 0, .3, .6, 0, 0, .25, -1, 0]], [.42, [.7, 0, .1, 0, .32, .6, .9, 0, 0, .2, 0, 0]], [.56, [.6, 0, .08, 0, .3, .5, .8, 0, 0, .16, 0, .1]]] },
 };
 const P = { idle: [0, 0, 0, 0, 0, 0, 0, .05, 0, 0, 0, .75], ready: [0, -.05, 0, 0, .12, -.12, .05, .12, .08, 0, 0, .25], run: [0, 0, 0, 0, .02, 0, 0, .04, 0, 0, 0, .8], sprint: [0, 0, 0, 0, .05, 0, 0, .05, 0, 0, 0, 1], air: [0, .1, 0, 0, 0, 0, 0, .05, 0, 0, 0, .5],
   tuck: [0, 0, 0, 0, .12, 0, 0, -.8, 0, 0, 1, 1], slide: [0, .12, .15, 0, .32, .3, -.2, .1, 0, 0, 0, .2], guard: [.15, .06, 0, 0, .12, .35, 1, .05, -.35, -.05, 0, 0], parry: [.5, .4, .15, .1, 0, .5, 1.1, .5, -.8, .15, 0, 0], sit: [0, .62, 0, 0, .1, 0, 0, -.52, 0, 0, 0, .95], stretch: [0, -.38, 0, 0, .13, 0, 0, .5, 0, -.08, 0, .8], loaf: [0, .02, 0, 0, .4, .35, .35, -.3, .1, 0, 0, 1], broke: [0, -.15, .25, 0, .36, .2, .3, -.7, .4, 0, 0, .6] };
@@ -56,36 +62,43 @@ function curve(keys) {
   return t => { if (t <= keys[0][0]) return [...keys[0][1]]; if (t >= keys[n - 1][0]) return [...keys[n - 1][1]]; let i = 0; while (t > keys[i + 1][0]) i++; const [t0, p] = keys[i], [t1, q] = keys[i + 1], h = t1 - t0, u = (t - t0) / h, u2 = u * u, u3 = u2 * u;
     return p.map((v, j) => (2 * u3 - 3 * u2 + 1) * v + (u3 - 2 * u2 + u) * h * sl[i][j] + (3 * u2 - 2 * u3) * q[j] + (u3 - u2) * h * sl[i + 1][j]); };
 }
-const Y = V(0, 1, 0), HIP = .56, LEG = .33, wrap = p => { for (let i = 0; i < 3; i++) p[i] = angDiff(0, p[i]); };
+/** A black coat shows its shape by the light that slides along its edges, so it gets a sheen. */
+const BLACK = 0x262334;
+function sleek(m) { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat rim=1.-max(dot(normal,normalize(vViewPosition)),0.);totalEmissiveRadiance+=vec3(.2,.17,.3)*step(.62,rim)*(.45+.55*normal.y);'); }; return m; }
+const Y = V(0, 1, 0), HIP = .61, LEG = .36, wrap = p => { for (let i = 0; i < 3; i++) p[i] = angDiff(0, p[i]); };
 
 export class Hero {
   constructor(scene) {
     Object.assign(this, { pos: V(), vel: V(), face: 0, pose: [...P.idle], pv: Array(12).fill(0), phase: 0, runW: 0, yaw: { x: 0, v: 0 }, go: { x: 0, v: 0 }, lean: { x: 0, v: 0 }, nod: { x: 0, v: 0 }, still: 0, wash: 0, doze: 0, slope: 0, gallop: false, q: 0, surge: 0, lv: 0, bank: 0, lag: 0, sq: 0, sqv: 0, clock: 0, blink: 2, look: 0, lk: 0, max: 6, postMax: 10, fluff: 1, curl: .3, rise: .3, air: 0 });
-    const fur = mat(0x5b5470), bone = mat(C.bone), gold = mat(C.scarf), g = (p, x = 0, y = 0, z = 0) => { const o = new T.Group(); o.rotation.order = 'YXZ'; o.position.set(x, y, z); p.add(o); return o; };
+    const fur = sleek(mat(BLACK)), gold = mat(C.scarf), g = (p, x = 0, y = 0, z = 0) => { const o = new T.Group(); o.rotation.order = 'YXZ'; o.position.set(x, y, z); p.add(o); return o; };
     this.root = new T.Group(); scene.add(this.root); const b = this.body = g(this.root);
     this.chest = g(b); this.rump = g(b);
-    const coat = mat(0xffffff, { vertexColors: true }), dark = new T.Color(0x5b5470), belly = new T.Color(0x7a7190), pale = new T.Color(C.bone), plain = () => dark;
-    this.trunk = new Skin(b, coat, 30, 16, (u, t) => Math.cos(t) < -.72 && u > .12 && u < .8 ? belly : dark); this.brush = new Skin(b, coat, 26, 10, u => u > .74 ? pale : dark);
-    mesh(new T.CylinderGeometry(.165, .195, .1, 12), gold, 0, .17, .39, this.chest).rotation.x = .85;
-    const h = this.head = g(this.chest, 0, .29, .47); soft(new T.IcosahedronGeometry(.25, 3).scale(1.08, .92, 1), fur, 0, 0, 0, h); soft(new T.IcosahedronGeometry(.12, 3).scale(1.15, .75, 1), bone, 0, -.08, .2, h);
-    this.ears = [-1, 1].map(s => { const e = g(h, s * .15, .16, -.02); mesh(new T.ConeGeometry(.11, .25, 4), fur, 0, .1, 0, e); return e; });
-    this.eyes = [-1, 1].map(s => mesh(new T.BoxGeometry(.075, .1, .05), new T.MeshBasicMaterial({ color: C.glaze }), s * .115, .03, .22, h));
-    const w = this.sword = g(h, 0, -.1, .27); // the blade runs along +Y of this group
-    mesh(new T.CylinderGeometry(.03, .03, .36, 5), mat(C.ink), 0, 0, 0, w); mesh(new T.BoxGeometry(.17, .05, .08), mat(C.clay), 0, .2, 0, w); mesh(new T.BoxGeometry(.085, 1.25, .05), mat(0xf7e6d2, { emissive: 0x443a44 }), -.02, .84, 0, w);
-    this.edge = new T.MeshBasicMaterial({ color: C.ember }); mesh(new T.BoxGeometry(.03, 1.3, .055), this.edge, .035, .86, 0, w);
+    const coat = fur, plain = () => new T.Color(1, 1, 1);
+    this.trunk = new Skin(b, coat, 34, 18, plain); this.brush = new Skin(b, coat, 30, 10, plain);
+    soft(new T.TorusGeometry(.112, .022, 6, 18), gold, 0, .185, .405, this.chest).rotation.x = -.75; // a thin collar
+    const h = this.head = g(this.chest, 0, .33, .5); soft(new T.IcosahedronGeometry(.215, 3).scale(1.04, .9, 1.02), fur, 0, 0, 0, h); soft(new T.IcosahedronGeometry(.1, 3).scale(1.15, .72, 1.1), fur, 0, -.065, .17, h);
+    this.ears = [-1, 1].map(k => { const e = g(h, k * .125, .13, -.03); soft(new T.ConeGeometry(.085, .27, 8).scale(1, 1, .6), fur, 0, .1, 0, e); return e; });
+    this.eyes = [-1, 1].map(k => { const e = g(h, k * .1, .025, .178); e.rotation.y = k * .42; const o = new T.Mesh(new T.SphereGeometry(.05, 10, 8).scale(1.1, .95, .4), new T.MeshBasicMaterial({ color: 0xd8f26a })); o.rotation.z = k * .3; e.add(o); const i = new T.Mesh(new T.SphereGeometry(.024, 8, 6).scale(.5, 1.7, .5), new T.MeshBasicMaterial({ color: 0x120a1c })); i.position.z = .015; e.add(i); return e; });
+    // THE GREATSWORD, longer than the cat. It runs along +Y of this group; the grip is between the teeth
+    const w = this.sword = g(h, 0, -.11, .28), iron = mat(0xa9a6c4), blade = new T.Shape([[-.1, .3], [-.1, 1.72], [0, 2.02], [.1, 1.72], [.1, .3], [.06, .24], [-.06, .24]].map(p => new T.Vector2(...p)));
+    mesh(new T.CylinderGeometry(.032, .032, .56, 6), mat(0x4a2b3f), 0, -.06, 0, w); mesh(new T.IcosahedronGeometry(.065, 0), gold, 0, -.36, 0, w); mesh(new T.BoxGeometry(.5, .07, .09), gold, 0, .23, 0, w); [-1, 1].forEach(k => mesh(new T.IcosahedronGeometry(.055, 0), gold, k * .25, .23, 0, w));
+    mesh(new T.ExtrudeGeometry(blade, { depth: .045, bevelEnabled: false }).translate(0, 0, -.0225), iron, 0, 0, 0, w);
+    this.edge = new T.MeshBasicMaterial({ color: 0xded9ea }); [-1, 1].forEach(k => mesh(new T.BoxGeometry(.022, 1.42, .052), this.edge, k * .094, 1.01, 0, w)); mesh(new T.BoxGeometry(.035, 1.1, .054), mat(0x6f6b8c), 0, .86, 0, w);
     // order: front left, front right, hind left, hind right
-    this.legs = [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([s, f]) => ({ s, f, skin: new Skin(b, coat, 14, 10, plain), paw: mesh(new T.IcosahedronGeometry(.075, 0).scale(1, .7, 1.25), bone, 0, 0, 0, b), h: V(), e: V(), p: V(), a: V(), t: 1, v: null }));
-    this.rope = Array.from({ length: 6 }, () => ({ p: V(), o: V() })); this.cloth = this.rope.slice(1).map((_, i) => { const t = mesh(new T.BoxGeometry(.15 - i * .014, 1, .035), gold); scene.add(t); return t; });
+    this.legs = [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([s, f]) => ({ s, f, skin: new Skin(b, coat, 14, 10, plain), paw: mesh(new T.IcosahedronGeometry(.092, 1).scale(.72, .5, 1), fur, 0, 0, 0, b), h: V(), e: V(), p: V(), a: V(), t: 1, v: null }));
+    this.body.traverse(o => { if (o.material === fur) o.receiveShadow = false; }); // its own shadow would only muddy a black coat
     this.reset();
   }
   reset(keep) {
-    if (!keep) { this.pos.set(0, height(0, 2), 2); this.face = 0; this.rope.forEach((n, i) => { n.p.set(0, .8, 2 - i * .15); n.o.copy(n.p); }); this.legs.forEach(l => { l.p.set(l.s * .14, 0, 2 + l.f * .3); l.t = 1; }); }
-    Object.assign(this, { hp: this.max, post: 0, state: 'move', t: 0, inv: keep ? 1.5 : 0, buffer: null, y: 0, vy: 0, moveName: null, step: 0, stepT: 0, counter: 0, lastParry: 9, haste: 0, feintT: 0, flick: 0, calm: 9, air2: true, thrust: false, hurtT: 0, wall: null, wallT: 0 }); this.vel.set(0, 0, 0); this.yaw.v = this.go.x = this.go.v = 0;
+    if (!keep) { this.pos.set(0, height(0, 2), 2); this.face = 0; this.legs.forEach(l => { l.p.set(l.s * .14, 0, 2 + l.f * .3); l.t = 1; }); }
+    Object.assign(this, { hp: this.max, post: 0, state: 'move', t: 0, inv: keep ? 1.5 : 0, buffer: null, y: 0, vy: 0, moveName: null, step: 0, stepT: 0, counter: 0, lastParry: 9, haste: 0, feintT: 0, flick: 0, calm: 9, air2: true, thrust: false, mantle: 0, sink: 0, deck: false, hurtT: 0, wall: null, wallT: 0 }); this.vel.set(0, 0, 0); this.yaw.v = this.go.x = this.go.v = 0;
   }
+  /** How far the cat is above a golem's ground. */
+  over(g) { return this.y + (this.deck ? this.pos.y - g.pos.y : 0); }
   get ghost() { return this.state === 'roll' || this.state === 'slide' || (this.state === 'swing' && this.mv.ghost); }
   /** Set the skeleton from a pose. The drawing and the hit test both use this, so the blade cuts where it is seen. */
   rig(p, bob = 0, flex = 0, flip = 0) {
-    this.root.position.set(this.pos.x, this.pos.y + this.y, this.pos.z); this.root.rotation.y = this.face;
+    this.root.position.set(this.pos.x, this.pos.y + this.y - this.mantle, this.pos.z); this.root.rotation.y = this.face;
     this.body.position.set(0, HIP - p[4] + p[3] + bob, p[9]); this.body.rotation.set(-p[1] + flip, p[0], p[2]);
     this.chest.rotation.set(flex, p[5] * .5, 0); this.rump.rotation.set(-flex, -p[5] * .5, 0); this.head.rotation.set(-p[7] - flex * .8, p[6], p[8]);
     const s = p[11] * 1.15; this.sword.quaternion.setFromUnitVectors(Y, V(-Math.cos(s), 0, -Math.sin(s)));
@@ -96,8 +109,8 @@ export class Hero {
     if (target) { const dx = target.pos.x - this.pos.x, dz = target.pos.z - this.pos.z, d = Math.hypot(dx, dz); this.aim = Math.atan2(dx, dz); this.reach = m.ghost ? d + target.r + 1.5 : clamp(d - target.r - 1.05, -.1, m.lunge[2] * 1.5); }
     if (this.counter > 0) { this.boost = 2; this.counter = 0; }
     wrap(this.pose); const keys = m.keys[0][0] === 0 ? m.keys : [[0, [...this.pose]], ...m.keys], last = keys[keys.length - 1];
-    this.clip = curve(last[0] < m.dur ? [...keys, [m.dur, last[1].map((v, i) => i < 3 ? Math.round(v / TAU) * TAU : lerp(v, P.ready[i], .8))]] : keys);
-    this.gap = this.pose.map((v, i) => v - keys[0][1][i]); g.sound(m.heavy || m.last ? 'leap' : 'swing', this.beat % 2);
+    this.clip = curve(last[0] < m.dur ? [...keys, [m.dur, last[1].map((v, i) => i < 3 ? Math.round(v / TAU) * TAU : lerp(v, P.ready[i], .85))]] : keys);
+    this.gap = this.pose.map((v, i) => v - keys[0][1][i]); this.thrown = false; g.sound('coil');
   }
   poseAt(t) { if (this.mv.dive && this.y > 0) t = Math.min(t, this.mv.dive); const k = 1 - smooth(clamp(t / .15)); return this.clip(t).map((v, i) => v + this.gap[i] * k); }
   update(dt, inp, g) {
@@ -115,9 +128,11 @@ export class Hero {
       if (k === 'parry' && (free || after || (windup && this.feintT <= 0)) && !up) { if (windup) this.feintT = RULES.feintRest; this.haste = this.lastParry < RULES.parryReset ? Math.min(3, this.haste + 1) : 0; this.window = RULES.parry[this.haste]; this.lastParry = 0; this.state = 'guard'; this.t = 0; }
       else if (k === 'dodge' && (free || after) && (!up || this.air2)) { this.state = !up && inp.sprint && moving && Math.hypot(this.vel.x, this.vel.z) > 7.5 ? 'slide' : 'roll'; this.t = 0; this.inv = this.state === 'roll' ? RULES.dodgeSafe : .3; this.back = !moving; if (up) { this.air2 = false; this.vy = 2.5; } if (moving) this.face = Math.atan2(want.x, want.z); g.sound('roll'); g.dust(this.root.position, 5); }
       else if (k === 'jump' && (free || after)) {
-        if (this.wallT > 0 && up) { const n = this.wall; this.vy = 8.6; this.vel.set(n.x * 8.5, 0, n.z * 8.5); this.face = Math.atan2(n.x, n.z); this.wallT = 0; this.air2 = true; g.dust(this.root.position, 6); }
+        if (this.wallT > 0 && up && !(this.wall.top - this.pos.y - this.y < 2 && this.air2 && want.x * this.wall.x + want.z * this.wall.z < -.3)) { // (a ledge within reach, and leaning into it, is climbed instead)
+          const n = this.wall; this.vy = 8.6; this.vel.set(n.x * 8.5, 0, n.z * 8.5); this.face = Math.atan2(n.x, n.z); this.wallT = 0; this.air2 = true; this.go.x = 8.5; g.dust(this.root.position, 6); }
         else if (!up) { this.vy = st === 'slide' ? 9.6 : 8.6; this.y = .03; } else if (this.air2) { this.vy = 7.6; this.air2 = false; g.dust(this.root.position, 4); } else used = false;
-        if (used) { this.state = 'move'; this.sqv = 5; g.sound('jump'); }
+        if (used) { if (moving && this.wallT !== 0) { const s = Math.max(4.6, Math.hypot(this.vel.x, this.vel.z)), w = Math.atan2(want.x, want.z); this.vel.x = Math.sin(w) * s; this.vel.z = Math.cos(w) * s; this.go.x = s; } // it pushes off the way it means to go
+          this.state = 'move'; this.sqv = 5; g.sound('jump'); }
       }
       else if (k === 'slash' && (free || (st === 'roll' && this.t > .1))) { const id = st === 'roll' || st === 'slide' ? 'dart' : up ? pick !== 'string' ? 'plunge' : moving && !this.thrust ? 'airThrust' : 'airDown' : pick; if (id === 'airThrust') { this.thrust = true; this.face = Math.atan2(want.x, want.z); } this.start(id, g.nearest(id === 'dart' ? 6 : id === 'airThrust' ? 5 : id === 'string' ? 4 : 6.5), id === 'airThrust' ? this.face : inp.yaw, g); }
       else used = false;
@@ -131,19 +146,20 @@ export class Hero {
       // the body turns on a spring and mostly goes where it faces, so a change of mind becomes a curve; a hard turn is paid for in speed
       const Yw = this.yaw; Yw.x = 0; const by = spring(Yw, turn, gd ? 16 : up ? 6 : lerp(13, 9.5, clamp(this.go.x / 10)), dt); this.face += by;
       if (this.fresh) { this.go.x = Math.max(0, this.vel.x * Math.sin(this.face) + this.vel.z * Math.cos(this.face)); this.go.v = 0; }
-      spring(this.go, v.length() * (gd ? 1 : lerp(1, .35, clamp((Math.abs(turn) - .5) / 2))), up ? 3 : moving ? (inp.sprint ? 6 : 9) : 8.5, dt);
+      spring(this.go, v.length() * (gd ? 1 : lerp(1, .35, clamp((Math.abs(turn) - .5) / 2))), up ? (moving ? 6 : 2.5) : moving ? (inp.sprint ? 6 : 9) : 8.5, dt);
       if (this.go.x > 6.5 && this.clock > (this.skid || 0) && !up && (!moving || Math.abs(turn) > 1.6)) { this.skid = this.clock + .5; g.dust(this.root.position, 6); } // braking hard or doubling back throws up sand
       const w = moving ? Math.atan2(want.x, want.z) : this.course ?? this.face, c = gd ? w : this.face + clamp(angDiff(this.face, w), -.9, .9) * .45; this.course = moving ? w : this.face; if (gd && moving) this.course = w;
-      const k = up ? 3.5 : 16; this.vel.x = damp(this.vel.x, Math.sin(c) * this.go.x, k, dt); this.vel.z = damp(this.vel.z, Math.cos(c) * this.go.x, k, dt);
+      const k = up ? 7 : 16; this.vel.x = damp(this.vel.x, Math.sin(c) * this.go.x, k, dt); this.vel.z = damp(this.vel.z, Math.cos(c) * this.go.x, k, dt);
     } else if (this.state === 'swing') {
       const M = this.mv, [a, b] = M.lunge, prev = this.t - dt; this.face += angDiff(this.face, this.aim) * (1 - Math.exp(-25 * dt));
-      const s = t => smooth(clamp((t - a) / (b - a))), step = (s(this.t) - s(prev)) * this.reach / Math.max(dt, 1e-4); this.vel.set(Math.sin(this.face) * step, 0, Math.cos(this.face) * step); if (M.light && moving) this.vel.addScaledVector(want, this.reach > .1 ? 2.2 : 1.2); // keep moving through the string
-      if (M.hop) this.y = Math.sin(clamp((this.t - .12) / (M.land - .12)) * Math.PI) * M.hop;
+      const s = t => smooth(clamp((t - a) / (b - a))), step = (s(this.t) - s(prev)) * this.reach / Math.max(dt, 1e-4); this.vel.set(Math.sin(this.face) * step, 0, Math.cos(this.face) * step); if (M.light && moving) this.vel.addScaledVector(want, this.t < M.live[0] - .06 ? 1.6 : this.t < M.live[1] ? .8 : .5); // keep moving through the string
+      if (!this.thrown && this.t >= M.live[0] - .05) { this.thrown = true; g.heave(M, this); } // the moment the weight goes
+      if (M.hop) this.y = Math.sin(clamp((this.t - M.hopAt) / (M.land - M.hopAt)) * Math.PI) * M.hop;
       if (M.jump && !this.leapt && this.t >= M.jump[0]) { this.leapt = true; this.vy = M.jump[1]; this.y = Math.max(this.y, .03); }
-      if (M.dive) { if (this.t > .12 && this.y > 0) this.vy = -24; if (this.y > 0) this.t = Math.min(this.t, M.dive); } else if (M.fall) this.vy = this.t < M.fall ? Math.max(this.vy * Math.exp(-14 * dt), .2) : up ? Math.min(this.vy, -13) : this.vy;
+      if (M.dive) { if (this.t > .12 && this.y > 0) this.vy = -24; if (this.y > 0) this.t = Math.min(this.t, M.dive); } else if (M.fall) this.vy = this.t < M.fall ? Math.max(this.vy * Math.exp(-14 * dt), .2) : up ? Math.min(this.vy, -17) : this.vy;
       else if (M.hang) { if (up && this.t < M.hang) this.vy = 25 * dt; } else if (up && !M.jump) this.vy = Math.max(this.vy, -1.5);
       for (let i = 1; i <= 5; i++) { // sample between frames, so a fast edge never skips past a body
-        const t = prev + dt * i / 5; if (t < M.live[0] - .06 || t > M.live[1] + .1) continue; this.rig(this.poseAt(t)); this.sword.updateWorldMatrix(true, false); const base = V(0, .3, 0).applyMatrix4(this.sword.matrixWorld), tip = V(0, 1.6, 0).applyMatrix4(this.sword.matrixWorld);
+        const t = prev + dt * i / 5; if (t < M.live[0] - .06 || t > M.live[1] + .1) continue; this.rig(this.poseAt(t)); this.sword.updateWorldMatrix(true, false); const base = V(0, .3, 0).applyMatrix4(this.sword.matrixWorld), tip = V(0, 2, 0).applyMatrix4(this.sword.matrixWorld);
         g.trail(base, tip, this.boost > 1 ? 2 : 1); if (!M.light && t >= M.live[0] && t <= M.live[1]) g.cut(base, tip, M, this); }
       if (M.light && this.t >= M.live[0] && prev <= M.live[1]) { g.arc(M, this); if (!this.landed) { this.landed = true; if (M.thud) g.dust(this.pos, 7); if (M.thud) g.thud(this.pos); } }
       if (M.hop && !this.landed && this.t >= M.land) { this.landed = true; g.land(this, M); }
@@ -152,16 +168,19 @@ export class Hero {
     else if (this.state === 'slide') { const s = 12.5 * (1 - this.t * .75); this.vel.set(Math.sin(this.face) * s, 0, Math.cos(this.face) * s); goal = P.slide; if (rnd(1) < .5) g.dust(this.pos, 1); if (this.t > .65) this.state = 'move'; }
     else { this.vel.multiplyScalar(Math.exp(-6 * dt)); goal = P.broke; if (this.state !== 'dead' && this.t > (this.state === 'broke' ? RULES.broken : .32)) this.state = 'move'; if (this.state === 'dead' && this.t > 1.8) { this.reset(true); g.ui(); } }
     if (!(this.state === 'swing' && this.mv.hop) && (this.y > 0 || this.vy > 0)) { this.vy -= 25 * dt; this.y = Math.max(0, this.y + this.vy * dt); }
-    if (this.y === 0 && was > 0) { this.sqv = clamp(this.vy * .45, -7, -2); this.air2 = true; this.thrust = false; g.dust(this.pos, 4); if (this.state === 'swing' && this.mv.fall) { g.dust(this.pos, 5); g.thud(this.pos); } if (this.state === 'swing' && this.mv.dive) g.land(this, this.mv); this.vy = 0; }
+    if (this.y === 0 && was > 0) { this.sqv = clamp(this.vy * .45, -7, -2); this.sink = clamp(-this.vy * .024, 0, .26); g.sound('pad'); this.air2 = true; this.thrust = false; g.dust(this.pos, 4); if (this.state === 'swing' && this.mv.fall) { g.dust(this.pos, 5); g.thud(this.pos); } if (this.state === 'swing' && this.mv.dive) g.land(this, this.mv); this.vy = 0; }
     if (goal !== P.sit && goal !== P.stretch && goal !== P.loaf) this.wash = this.doze = 0; if (this.state !== 'move' || moving || up || (g.fight && g.nearest(9))) this.still = 0; else this.still += dt;
     if (this.flick > 0) goal = P.parry;
     if (this.state !== 'swing') { // a spring carries the body's speed out of a slash and into whatever comes next
       wrap(this.pose); const w = this.flick > 0 || this.state === 'guard' ? 32 : this.state === 'roll' ? 24 : this.still > 1 ? 4.5 : 10, e = Math.exp(-w * dt);
       for (let i = 0; i < 12; i++) { const x = this.pose[i] - goal[i], j = (this.pv[i] + w * x) * dt; this.pv[i] = (this.pv[i] - w * j) * e; this.pose[i] = goal[i] + (x + j) * e; }
     }
-    this.pos.addScaledVector(this.vel, dt); const n = collide(this.pos, .4); if (n) { this.wall = n; this.wallT = .16; } this.pos.y = damp(this.pos.y, height(this.pos.x, this.pos.z), 22, dt);
+    this.pos.addScaledVector(this.vel, dt); const hop = this.state === 'swing' && this.mv.hop, alt = this.pos.y + (hop ? 0 : this.y), n = collide(this.pos, .4, alt); if (n) { this.wall = n; this.wallT = .16; }
+    // what is underfoot: walking off an edge is a fall, and just reaching one is enough to scramble up
+    const f = footing(this.pos.x, this.pos.z, alt); this.mantle = damp(this.mantle, 0, 14, dt); this.deck = f > height(this.pos.x, this.pos.z) + .05;
+    if (hop) this.pos.y = damp(this.pos.y, f, 12, dt); else if (this.y > 0) { if (alt < f) this.mantle += f - alt; this.pos.y = f; this.y = Math.max(alt - f, .001); } else if (f < this.pos.y - .4) { this.y = this.pos.y - f; this.pos.y = f; this.vy = 0; } else this.pos.y = damp(this.pos.y, f, 22, dt);
     const near = this.state === 'move' && !inp.sprint && g.nearest(8); this.look = near ? clamp(angDiff(this.face, Math.atan2(near.pos.x - this.pos.x, near.pos.z - this.pos.z)), -1, 1) : 0;
-    this.draw(Math.max(dt, 1e-4), flip, turn, inp.sprint && moving);
+    this.draw(Math.max(dt, 1e-4), flip, turn, inp.sprint && moving); if (this.footfall) { g.sound('pad'); g.dust(this.pos, 1); }
   }
   /** Left alone a cat sits, washes, gets up to stretch, and in the end curls up. */
   rest() {
@@ -172,18 +191,19 @@ export class Hero {
     const st = this.state, c = this.clock, sp = Math.hypot(this.vel.x, this.vel.z), up = this.y > .05, bad = st === 'hurt' || st === 'broke', gait = (st === 'move' || st === 'guard') && !up, p = [...this.pose], yaw = this.face + p[0];
     this.runW = damp(this.runW, gait ? clamp((sp - .2) / 1.4) : 0, gait ? 12 : 20, dt); const run = this.runW; if (sp > 7.4) this.gallop = true; if (sp < 6.2 || !gait) this.gallop = false; this.q = damp(this.q, this.gallop ? 1 : 0, 13, dt); const q = this.q; // in one gait or the other, changing within a stride
     // two gaits: a trot, legs moving in diagonal pairs, and a gallop, hind pair then front pair with a moment off the ground
-    const A = lerp(lerp(.16, .4, clamp(sp / 5.4)), .56, q), duty = lerp(.5, .3, clamp(sp / 5.4) * .5 + q * .5); this.phase += dt * sp * duty / (2 * A); const ph = this.phase, w = ph * TAU, br = Math.sin(c * 2.2) * (1 - run);
+    const A = lerp(lerp(.16, .4, clamp(sp / 5.4)), .56, q), duty = lerp(.5, .3, clamp(sp / 5.4) * .5 + q * .5); const beat0 = Math.floor(this.phase); this.phase += dt * sp * duty / (2 * A); this.footfall = q > .5 && gait && Math.floor(this.phase) !== beat0; const ph = this.phase, w = ph * TAU, br = Math.sin(c * 2.2) * (1 - run);
     const bob = run * lerp(.028 * Math.cos(w * 2), .1 * Math.sin(w + 2.4), q) + br * .008, flex = run * q * .34 * Math.sin(w + .6), rock = run * lerp(.025 * Math.sin(w * 2), .15 * Math.sin(w + 1.2), q);
-    this.surge = damp(this.surge, up ? 0 : clamp((this.lv - sp) / dt * .009, -.2, .16), 7, dt); this.lv = sp; const tv = st === 'move' ? clamp(this.yaw.v / 7, -1, 1) : 0; this.bank = spring(this.lean, tv * clamp(sp / 7) * .5, 9, dt); spring(this.nod, st === 'move' ? clamp(turn, -1.1, 1.1) : 0, 14, dt); this.lag = damp(this.lag, -tv * 1.2 - p[5] * 1.1, 6, dt); const ax = Math.sin(this.face) * .35, az = Math.cos(this.face) * .35; this.slope = damp(this.slope, up ? 0 : clamp((height(this.pos.x + ax, this.pos.z + az) - height(this.pos.x - ax, this.pos.z - az)) / .7, -.6, .6), 10, dt); this.lk = damp(this.lk, st === 'move' ? this.look || (run < .2 && st === 'move' ? Math.sin(c * .45) * Math.sin(c * .17) * .8 : 0) : 0, 7, dt);
+    this.surge = damp(this.surge, up ? 0 : clamp((this.lv - sp) / dt * .009, -.2, .16), 7, dt); this.lv = sp; const tv = st === 'move' ? clamp(this.yaw.v / 7, -1, 1) : 0; this.bank = spring(this.lean, tv * clamp(sp / 7) * .5, 9, dt); spring(this.nod, st === 'move' ? clamp(turn, -1.1, 1.1) : 0, 14, dt); this.lag = damp(this.lag, -tv * 1.2 - p[5] * 1.1, 6, dt); const ax = Math.sin(this.face) * .35, az = Math.cos(this.face) * .35; this.slope = damp(this.slope, up || this.deck ? 0 : clamp((height(this.pos.x + ax, this.pos.z + az) - height(this.pos.x - ax, this.pos.z - az)) / .7, -.6, .6), 10, dt); this.lk = damp(this.lk, st === 'move' ? this.look || (run < .2 && st === 'move' ? Math.sin(c * .45) * Math.sin(c * .17) * .8 : 0) : 0, 7, dt);
     if (st !== 'swing') { p[1] += rock - this.surge + this.slope * .8 + (up ? clamp(this.vy * .045, -.4, .45) : 0); p[2] -= this.bank; p[5] += tv * .75 + Math.sin(w) * .08 * run * (1 - q); p[6] += this.lk * .7 + this.nod.x * .6; // the head goes first, then the spine, then the feet
       p[7] -= rock * .85 + this.slope * .5 - this.surge * .7 + br * .03; }
+    this.sink = damp(this.sink, 0, 6, dt); if (st !== 'swing') { p[4] += this.sink; p[7] -= this.sink * .6; }
     this.washW = damp(this.washW || 0, this.wash, 5, dt); this.dozeW = damp(this.dozeW || 0, this.doze, 2, dt); if (this.washW > .01) { p[7] += this.washW * (-.35 + Math.sin(c * 7) * .16); p[6] += this.washW * .4; } p[4] += this.dozeW * br * .012;
     if (st === 'dead') p[2] = 1.45 * clamp(this.t * 4), p[4] = .34 * clamp(this.t * 4);
     this.sqv += (-this.sq * 260 - this.sqv * 17) * dt; this.sq = clamp(this.sq + this.sqv * dt, -.28, .28); this.root.scale.set(1 - this.sq * .5, 1 + this.sq, 1 - this.sq * .5);
     this.rig(p, bob, flex, flip); this.body.visible = !(this.hurtT > 0 && this.inv > 0 && st !== 'roll' && Math.floor(this.inv * 16) % 2);
     for (const o of [this.body, this.chest, this.rump]) o.updateMatrix(); const cm = this.chest.matrix, rm = this.rump.matrix, inv = this.body.matrix.clone().invert();
     const R1 = (y, z) => V(0, y, z).applyMatrix4(rm), C1 = (y, z) => V(0, y, z).applyMatrix4(cm), waist = R1(0, -.02).add(C1(0, .02)).multiplyScalar(.5); waist.y += flex * .3 - .012 + br * .006;
-    this.trunk.lay([R1(.05, -.53), R1(.03, -.46), R1(0, -.27), waist, C1(-.01, .2), C1(.08, .37), C1(.21, .43), C1(.3, .47)], [.01, .15, .2, .175 + br * .006, .195, .155, .12, .06], [.01, .16, .215, .19, .235, .175, .13, .06], Y);
+    this.trunk.lay([R1(.05, -.53), R1(.03, -.46), R1(0, -.27), waist, C1(-.01, .2), C1(.08, .37), C1(.21, .43), C1(.3, .47)], [.01, .1, .15, .118 + br * .005, .168, .135, .095, .07], [.01, .115, .175, .13, .205, .165, .105, .075], Y);
     this.blink -= dt; if (this.blink < 0) this.blink = rnd(1.5, 5); this.eyes.forEach(e => e.scale.y = st === 'dead' || this.blink < .1 || this.dozeW > .6 ? .12 : this.washW > .5 ? .4 : bad ? 1.3 : st === 'swing' || st === 'guard' ? .6 : 1);
     this.ears.forEach((e, i) => { const s = i * 2 - 1, back = bad || q > .5 || st === 'swing' || st === 'roll' ? -.8 : 0; e.rotation.x = damp(e.rotation.x, back, 14, dt); e.rotation.z = -s * (.2 - back * .4) + (Math.sin(c * 1.3 + i * 9) > .985 ? .25 : 0); });
     // paws: planted in the world until the body leaves them behind; a stride blends over that; off the ground they gather or stretch
@@ -195,20 +215,17 @@ export class Hero {
       if (l.t < 1) { l.t = Math.min(1, l.t + dt / .11); l.p.lerpVectors(l.a, home, smooth(l.t)); } else if (run < .5 && rest && l.p.distanceTo(home) > .15) { l.t = 0; l.a.copy(l.p); }
       const off = lerp(l.s * l.f > 0 ? 0 : .5, (l.f > 0 ? .52 : 0) + (l.s > 0 ? 0 : .1), q); let u = (ph + off) % 1; const down = u < duty, k = down ? u / duty : (u - duty) / (1 - duty), back = 2 * A * (1 - duty) / duty, z = down ? lerp(A, -A, k) : lerp(-A, A, smooth(k)) - back * k * (1 - k) * (1 - 2 * k), /* leaves and lands at the speed of the ground, so it never skates */ lift = down ? 0 : Math.sin(k * Math.PI) * lerp(.13, .24, q), sx = xx * .85 + lx * z, sz = zz + lz * z;
       if (run > .5) { W(sx, sz, l.p); l.t = 1; }
-      const gy = clamp(height(l.p.x, l.p.z) - this.pos.y, -.25, .25) * (up ? 0 : 1), px = l.p.x - this.pos.x, pz = l.p.z - this.pos.z, foot = V(px * fy - pz * fs, gy + .05 + Math.sin(l.t * Math.PI) * .1, px * fs + pz * fy), sw = V(sx * Math.cos(p[0]) + sz * Math.sin(p[0]), gy + .05 + lift, -sx * Math.sin(p[0]) + sz * Math.cos(p[0])); foot.lerp(sw, run).applyMatrix4(inv);
+      const gy = clamp(footing(l.p.x, l.p.z, this.pos.y) - this.pos.y, -.25, .25) * (up ? 0 : 1), px = l.p.x - this.pos.x, pz = l.p.z - this.pos.z, foot = V(px * fy - pz * fs, gy + .05 + Math.sin(l.t * Math.PI) * .1, px * fs + pz * fy), sw = V(sx * Math.cos(p[0]) + sz * Math.sin(p[0]), gy + .05 + lift, -sx * Math.sin(p[0]) + sz * Math.cos(p[0])); foot.lerp(sw, run).applyMatrix4(inv);
       const jump = l.f > 0 ? V(l.s * .13, -.34 + Math.max(v, 0) * .14, .5 - Math.max(-v, 0) * .06) : V(l.s * .13, -.42 + Math.max(v, 0) * .06, -.4 - v * .22), tuck = V(l.s * .12, -.28, l.f * .14), long = V(l.s * .13, -.2, l.f * .82), fly = jump.lerp(gather < 0 ? long : tuck, Math.abs(gather)); foot.lerp(fly, air); if (i === 0 && this.washW > .01) foot.lerp(V(.07, .13 + Math.sin(c * 7) * .04, .66), this.washW); // one paw up to be licked
      
       l.v = l.v ? l.v.lerp(foot, 1 - Math.exp(-(run > .5 && !air ? 90 : 34) * dt)) : foot.clone(); const t = l.v.clone(); elbow(l.h, t, LEG, LEG, V(0, 0, -l.f), l.e); const hi = l.h.clone().lerp(l.e, .5), lo = l.e.clone().lerp(t, .5); hi.z += l.f * .02; lo.z -= l.f * -.012;
-      l.skin.lay([l.h, hi, l.e, lo, t], l.f > 0 ? [.07, .075, .055, .045, .05] : [.08, .095, .06, .042, .05], l.f > 0 ? [.09, .09, .06, .045, .05] : [.13, .125, .068, .045, .05], V(0, 0, 1)); l.paw.position.copy(t); l.paw.position.z += .03; l.paw.rotation.x = run * (down ? 0 : (1 - k) * .9);
+      l.skin.lay([l.h, hi, l.e, lo, t], l.f > 0 ? [.062, .058, .042, .034, .042] : [.07, .088, .046, .034, .042], l.f > 0 ? [.09, .078, .047, .035, .045] : [.115, .112, .052, .036, .045], V(0, 0, 1)); l.paw.position.copy(t); l.paw.position.z += .03; l.paw.rotation.x = run * (down ? 0 : (1 - k) * .9);
     });
     // tail: a chain of angles that trails each turn, streams at a gallop and bristles when hurt
     this.fluff = damp(this.fluff, bad ? 2.2 : 1, 12, dt); this.lag += this.dozeW * dt * 15; this.curl = damp(this.curl, this.dozeW > .3 ? 0 : st === 'roll' ? .5 : q > .5 ? .03 : up ? .08 : bad ? 0 : lerp(.24, .1, run), 7, dt); this.rise = damp(this.rise, this.dozeW > .3 ? -.05 : bad ? 1.2 : q > .5 ? .1 : up ? .3 : lerp(.05, .35, run), 7, dt);
-    let at = V(0, .07, -.44).applyMatrix4(rm); const T1 = [at]; for (let i = 0; i < 8; i++) { const y = Math.PI + this.lag * i * .2 + Math.sin(c * 2 + w * .5 * run - i * .6) * (.05 + i * .035), nx = at.clone().addScaledVector(dir(y, this.rise + this.curl * i + Math.sin(w - i * .5) * .12 * q), .13); T1.push(nx); at = nx; }
-    const thick = [.05, .052, .05, .048, .047, .046, .044, .038, .008].map((r, i) => r * (1 + (this.fluff - 1) * Math.min(1, i / 2))); this.brush.lay(T1, thick, thick, Y);
-    this.edge.color.set(this.counter > 0 ? 0xfff3b0 : this.flick > 0 ? C.glaze : C.ember); this.root.updateMatrixWorld(true);
-    const g1 = 1.6 + Math.sin(c * .7) * 1.4, R = this.rope; // a breeze
-    R[0].p.set(.05, .22, .28).applyMatrix4(this.chest.matrixWorld); for (let i = 1; i < R.length; i++) { const k = R[i], o = k.p.clone(); k.p.add(k.p.clone().sub(k.o).multiplyScalar(.9)); k.p.y -= 5 * dt * dt; k.p.x -= g1 * i * dt * dt; k.o.copy(o); }
-    for (let k = 0; k < 3; k++) for (let i = 1; i < R.length; i++) { const d = R[i].p.clone().sub(R[i - 1].p); R[i].p.copy(R[i - 1].p).add(d.setLength(.15)); R[i].p.y = Math.max(R[i].p.y, this.pos.y + .08); } this.cloth.forEach((t, i) => stretch(t, R[i].p, R[i + 1].p));
+    let at = V(0, .07, -.44).applyMatrix4(rm); const T1 = [at]; for (let i = 0; i < 8; i++) { const y = Math.PI + this.lag * i * .2 + Math.sin(c * 2 + w * .5 * run - i * .6) * (.05 + i * .035), nx = at.clone().addScaledVector(dir(y, this.rise + this.curl * i + Math.sin(w - i * .5) * .12 * q), .15); T1.push(nx); at = nx; }
+    const thick = [.042, .038, .036, .035, .034, .033, .031, .026, .006].map((r, i) => r * (1 + (this.fluff - 1) * Math.min(1, i / 2))); this.brush.lay(T1, thick, thick, Y);
+    this.edge.color.set(this.counter > 0 ? 0xfff3b0 : this.flick > 0 ? C.glaze : 0xded9ea); this.root.updateMatrixWorld(true);
   }
   /** What happens when a blow arrives: 'miss', 'parry', 'block', 'broke' or 'hit'. */
   take(from, dmg, post, unblockable) {

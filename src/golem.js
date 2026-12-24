@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { V, C, mat, mesh, clamp, lerp, smooth, damp, angDiff, rnd, stretch, elbow } from './util.js';
-import { height, collide } from './world.js';
+import { height, collide } from './land.js';
 const lathe = (pts, n = 9) => new T.LatheGeometry(pts.map(p => new T.Vector2(...p)), n);
 
 /** A golem of stacked pots. Its mind is a small state machine:
@@ -31,7 +31,7 @@ export class Golem {
   hit(m, from, boost, g) {
     if (this.state === 'dead') return false;
     const open = this.state === 'stagger'; this.hp -= m.dmg * boost * (open ? (m.heavy ? 2.5 : 1.5) : 1); if (!open) this.post += m.post * boost; this.calm = 0; this.flash = 1;
-    this.push.copy(this.pos).sub(from).setY(0).normalize().multiplyScalar(m.push / this.s); this.lean = -.12 - Math.min(.25, m.dmg * .07); this.tw = (this.tw || 0) + (m.lead || 1) * -.35;
+    this.push.copy(this.pos).sub(from).setY(0).normalize().multiplyScalar(m.push / this.s); this.lean = -.18 - Math.min(.5, m.dmg * boost * .085); this.tw = (this.tw || 0) - (m.side || 0) * Math.min(1, .45 + m.dmg * .09); this.reel = Math.min(1, .3 + m.dmg * .13); // it is knocked the way the blade was going
     if (this.hp <= 0) this.die(g); else if (this.state === 'asleep') this.go('waking'); else if (this.post >= this.postMax) this.crack(g);
     return true;
   }
@@ -74,7 +74,7 @@ export class Golem {
     this.tv = damp(this.tv || 0, clamp(angDiff(this.face, want) * 5, -turn, turn), 9, dt); this.face += this.tv * dt; walk = this.go2 = walk > 6 ? walk : damp(Math.min(this.go2 || 0, 5), walk, 6, dt); const treads = walk > .4; // heavy things are slow to start and slow to stop
     this.pos.x += (Math.sin(this.face) * walk + this.push.x) * dt; this.pos.z += (Math.cos(this.face) * walk + this.push.z) * dt; this.push.multiplyScalar(Math.exp(-7 * dt)); collide(this.pos, this.r);
     for (const o of g.golems) if (o !== this && o.state !== 'dead') { const ex = this.pos.x - o.pos.x, ez = this.pos.z - o.pos.z, e = Math.hypot(ex, ez) || .1, m = this.r + o.r + .4; if (e < m) { this.pos.x += ex / e * (m - e) * .5; this.pos.z += ez / e * (m - e) * .5; } }
-    if (dist < this.r + .4 && !hero.ghost && hero.y < 2.4 * this.s) { const e = dist || .1; hero.pos.x += dx / e * (this.r + .4 - dist); hero.pos.z += dz / e * (this.r + .4 - dist); }
+    if (dist < this.r + .4 && !hero.ghost && hero.over(this) < 2.4 * this.s) { const e = dist || .1; hero.pos.x += dx / e * (this.r + .4 - dist); hero.pos.z += dz / e * (this.r + .4 - dist); }
     this.pos.y = height(this.pos.x, this.pos.z);
     const was = Math.sin(this.phase); this.phase += dt * walk * 2 / Math.sqrt(this.s); if (treads && was * Math.sin(this.phase) < 0) g.step(this, dist);
     this.walk = damp(this.walk || 0, clamp(walk / 2), 8, dt); this.draw(dt);
@@ -88,12 +88,12 @@ export class Golem {
     if (st === 'rush') { H.forEach((h, i) => h.set((i * 2 - 1) * (t < .7 ? 1.6 : .8), 1.3, t < .7 ? -.8 : 1.5)); lean = t < .7 ? -.2 : .45; snap = t < .7 ? 6 : 20; }
     if (st === 'recoil') { H.forEach((h, i) => h.set((i * 2 - 1) * 1.7, 2.3, -.7)); lean = -.35; snap = 24; }
     if (st === 'stagger') { H.forEach((h, i) => h.set((i * 2 - 1) * 1.6, .5, -.3)); lean = -.3 + Math.sin(t * 9) * .05; }
-    this.flash = Math.max(0, this.flash - dt * 7); this.clay.emissiveIntensity = this.flash * .55;
+    this.flash = Math.max(0, this.flash - dt * 7); this.clay.emissiveIntensity = this.flash * .55; this.clay.color.set(this.boss ? 0x2a7d86 : C.clay).lerp(SCORCH, .94 * (1 - clamp(this.hp / this.max))); // no bars: the clay blackens as it is hurt, and shakes when it is about to break
     const at = st === 'slam' ? .85 / q : .65 / q, glint = (st === 'slam' || st === 'sweep') && t > at - .24 && t < at + .02; this.glowS = damp(this.glowS || 1, glint ? 2.1 : 1, 30, dt); this.eyes.forEach(e => e.scale.setScalar(this.glowS));
     this.glow.color.set(st === 'asleep' ? C.ink : glint ? 0xffffff : st === 'rush' && t < 1.25 ? C.glaze : st === 'stagger' ? C.clayDark : C.ember);
     this.lean = damp(this.lean, lean, 9, dt); this.tw = damp(this.tw || 0, twist, snap, dt);
-    this.g.position.copy(this.pos); this.g.rotation.y = this.face; const y = lerp(-.15, .72, u) + Math.abs(Math.sin(ph)) * .1 * w;
-    this.body.position.y = y; this.body.rotation.set(this.lean, this.tw, Math.sin(ph) * .06 * w); this.head.rotation.x = lerp(.6, -this.lean * .5, u); this.head.position.y = lerp(1.55, 1.8, u);
+    this.g.position.copy(this.pos); const edge = st === 'dead' || st === 'stagger' ? 0 : clamp((this.post / this.postMax - .55) / .45); this.g.position.x += Math.sin(this.phase + performance.now() * .07) * .05 * edge; this.g.rotation.y = this.face; const y = lerp(-.15, .72, u) + Math.abs(Math.sin(ph)) * .1 * w;
+    this.reel = damp(this.reel || 0, 0, 5, dt); this.body.position.y = y - this.reel * .22; this.body.position.z = -this.reel * .3; this.body.rotation.set(this.lean, this.tw, Math.sin(ph) * .06 * w); this.head.rotation.x = lerp(.6, -this.lean * .5, u); this.head.position.y = lerp(1.55, 1.8, u);
     this.arms.forEach((a, i) => {
       a.H.lerp(H[i], 1 - Math.exp(-snap * dt)); a.S.set(a.k * 1.0, 1.4, 0).applyEuler(this.body.rotation); a.S.y += y; a.sh.position.copy(a.S);
       const h = a.H.clone(); elbow(a.S, h, 1.15, 1.25, V(a.k, .2, -.7), a.E); stretch(a.up, a.S, a.E); a.fore.position.copy(h); a.fore.quaternion.setFromUnitVectors(UP, h.sub(a.E).normalize());
@@ -101,4 +101,4 @@ export class Golem {
     for (const l of this.legs) { const p = ph + (l.k > 0 ? Math.PI : 0); l.m.position.set(l.k * .5, .4 * u + Math.max(0, Math.cos(p)) * .25 * w, Math.sin(p) * .4 * w); }
   }
 }
-const UP = V(0, 1, 0);
+const UP = V(0, 1, 0), SCORCH = new T.Color(0x2b1a30);
