@@ -22,10 +22,10 @@ const steps = new T.DataTexture(new Uint8Array([90, 175, 255]), 3, 1, T.RedForma
 steps.minFilter = steps.magFilter = T.NearestFilter; steps.needsUpdate = true;
 export const mat = (color, o = {}) => new T.MeshToonMaterial({ color, gradientMap: steps, ...o });
 
-/** Where the cat is, as the camera sees it. main.js keeps this up to date. */
+/** Where the knight is, as the camera sees it. main.js keeps this up to date. */
 export const seen = { value: V(0, 0, -9) }, leafGap = { value: -.6 }; // on top of a tree the leaves underfoot stay
-/** Never hide the cat: whatever this is put on opens a round window where it comes between the camera and the cat.
-    `gap` is how much nearer than the cat a thing must be, so that what stands beside it stays whole. */
+/** Never hide the knight: whatever this is put on opens a round window where it comes between the camera and the knight.
+    `gap` is how much nearer than the knight a thing must be, so that what stands beside it stays whole. */
 export function veil(m, gap = 0) {
   m.onBeforeCompile = s => { s.uniforms.seen = seen; s.uniforms.gap = gap.value === undefined ? { value: gap } : gap;
     s.vertexShader = 'varying vec3 vPeek;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvPeek=mvPosition.xyz;');

@@ -3,7 +3,7 @@ import { V, C, mat, mesh, clamp, lerp, damp, angDiff, rnd } from './util.js';
 import { height, floor, solids, wet } from './land.js';
 import { RAW } from './cleave.js';
 
-/* Birds. One flock wheels over the basin, one keeps sweeping low past the cat, within reach of a leap, and two
+/* Birds. One flock wheels over the basin, one keeps sweeping low past the knight, within reach of a leap, and two
    small parties peck about on the sand until somebody runs at them. Every bird is solid all through, so the blade
    can part it anywhere. A new one flies in from the dunes to take the place of one that is lost. */
 
@@ -70,14 +70,14 @@ export class Birds {
   lead(p, dt, hero) {
     const t = this.t, g = p.goal, was = g.clone();
     if (p.kind === 'high') { const a = t * .21, r = 25 + Math.sin(t * .13) * 5; g.set(Math.sin(a) * r, 0, Math.cos(a) * r); g.y = height(g.x, g.z) + 7.5 + Math.sin(t * .17) * 2; }
-    else if (p.kind === 'low') { const a = t * .5; g.set(this.mid.x + Math.sin(a) * 12, 0, this.mid.z + Math.sin(a * 2) * 5.5); g.y = height(g.x, g.z) + 2.5 + Math.sin(a) ** 2 * 2.6; } // a figure of eight that crosses over the cat
+    else if (p.kind === 'low') { const a = t * .5; g.set(this.mid.x + Math.sin(a) * 12, 0, this.mid.z + Math.sin(a * 2) * 5.5); g.y = height(g.x, g.z) + 2.5 + Math.sin(a) ** 2 * 2.6; } // a figure of eight that crosses over the knight
     else if (p.up > 0) { p.up -= dt; const a = t * .8 + p.j; g.set(p.spot[0] + Math.sin(a) * 7, 0, p.spot[1] + Math.cos(a) * 7); g.y = height(g.x, g.z) + 4.5; } else g.set(p.spot[0], height(...p.spot), p.spot[1]);
     if (g.distanceToSquared(was) > 1e-6) p.head = Math.atan2(g.x - was.x, g.z - was.z);
   }
   place(p, b, out) { const s = Math.sin(p.head), c = Math.cos(p.head), k = b.slot; if (p.kind === 'sand') return out.copy(p.goal).add(V(Math.sin(b.i * 2.4) * (.5 + b.i * .4), 0, Math.cos(b.i * 2.4) * (.5 + b.i * .4))); return out.set(p.goal.x + k.x * c + k.z * s, p.goal.y + k.y, p.goal.z - k.x * s + k.z * c); }
   update(dt, hero, G) {
     this.t += dt; this.mid.x = damp(this.mid.x, hero.pos.x, .7, dt); this.mid.z = damp(this.mid.z, hero.pos.z, .7, dt);
-    const near = Math.hypot(hero.vel.x, hero.vel.z) > 3.2 ? 4.6 : 1.7, goal = V(); // a cat that creeps gets much closer than one that runs
+    const near = Math.hypot(hero.vel.x, hero.vel.z) > 3.2 ? 4.6 : 1.7, goal = V(); // anyone who creeps gets much closer than one that runs
     for (const p of this.parties) {
       this.lead(p, dt, hero.pos);
       if (p.kind === 'sand' && p.birds.some(b => b.down && !b.gone && b.pos.distanceTo(hero.pos) < near)) this.flush(p, hero.pos, G);
@@ -94,7 +94,7 @@ export class Birds {
   /** Up they all go, and come down again somewhere quieter. */
   flush(p, from, G) { const far = PATCHES.filter(q => Math.hypot(q[0] - from.x, q[1] - from.z) > 11 && !this.parties.some(o => o !== p && o.spot === q) && !wet(V(q[0], 0, q[1]))); far.sort((a, b) => Math.hypot(a[0] - from.x, a[1] - from.z) - Math.hypot(b[0] - from.x, b[1] - from.z)); p.spot = far[Math.floor(rnd(Math.min(3, far.length)))]; p.up = rnd(4, 7); p.birds.forEach(b => b.gone || b.startle(from)); G.sound('flutter'); }
   /** Which birds the blade, from b to t, is passing through. */
-  struck(b, t) { const ab = t.clone().sub(b), l = ab.lengthSq() || 1; return this.all.filter(o => { if (o.gone) return false; const d = o.pos.clone().sub(b); d.addScaledVector(ab, -clamp(d.dot(ab) / l)); return Math.hypot(d.x, d.z) < .6 && Math.abs(d.y) < .8; }); }
+  struck(b, t) { const ab = t.clone().sub(b), l = ab.lengthSq() || 1; return this.all.filter(o => { if (o.gone) return false; const d = o.pos.clone().sub(b); d.addScaledVector(ab, -clamp(d.dot(ab) / l)); return Math.hypot(d.x, d.z) < .75 && Math.abs(d.y) < 1.1; }); }
   /** One bird becomes two halves and a cloud of feathers. */
   cut(o, n, dir, cleaver, G) {
     const level = V(0, 1, 0).applyQuaternion(o.g.quaternion), N = n.clone(); if (Math.abs(N.dot(level)) > .75) N.addScaledVector(V(0, 0, 1).applyQuaternion(o.g.quaternion), .8).normalize(); // never sliced flat like a loaf: through the body

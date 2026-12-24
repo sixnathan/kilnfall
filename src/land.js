@@ -21,7 +21,7 @@ export const solids = []; // round things: { x, z, r, top }. With no top they go
 export const decks = []; // flat spans: { x, z, w, d, top }. You pass under them and land on them
 /** How thick a solid is at height y. Kilns narrow as they rise. */
 export function wide(s, y) { if (!s.prof) return s.r; const h = (y - s.y) / s.s, P = s.prof; let i = 0; while (i < P.length - 2 && h > P[i + 1][1]) i++; const [r0, h0] = P[i], [r1, h1] = P[i + 1]; return s.s * lerp(r0, r1, clamp((h - h0) / ((h1 - h0) || 1))); }
-const STEP = .36; // as high as the cat climbs without jumping
+const STEP = .36; // as high as the knight climbs without jumping
 
 /** The highest thing at this spot that is not above y. */
 export function floor(x, z, y) {
