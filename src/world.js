@@ -1,28 +1,29 @@
 import * as T from 'three';
-import { V, C, mat, mesh, facet, veil, closed, clamp, smooth, rnd } from './util.js';
+import { V, C, mat, mesh, facet, veil, closed, clamp, lerp, smooth, rnd } from './util.js';
 import { RADIUS, POND, height, solids } from './land.js';
 import { places, pots } from './places.js';
 import { Cleaver, props, RAW } from './cleave.js';
 export const uniforms = { time: { value: 0 }, hero: { value: V() } };
+const mouths = [];
 function kiln(scene, x, z, s, m) {
   const g = new T.Group(); g.position.set(x, height(x, z) - .2, z); g.scale.setScalar(s); scene.add(g);
   const prof = [[2.3, 0], [2.5, 1], [2.1, 2.3], [1, 3.4], [.72, 4.2], [.62, 7], [.85, 7.1], [.85, 7.5], [.5, 7.5]];
   mesh(new T.LatheGeometry(closed(prof, .3), 9), m, 0, 0, 0, g);
   const mouth = mesh(new T.CylinderGeometry(.75, .75, .3, 8), new T.MeshBasicMaterial({ color: C.ink }), 0, .95, 2.3, g);
-  mouth.rotation.x = Math.PI / 2;
+  mouth.rotation.x = Math.PI / 2; mouths.push(mouth);
   const solid = { x, z, r: 2.5 * s, neck: g.position.y + 3.2 * s, y: g.position.y, s, prof, lid: .85 * s, top: g.position.y + 7.5 * s, climb: true }; solids.push(solid); props.push({ x, z, y: g.position.y, top: solid.top, r: 2.5 * s, parts: [g], solid, cap: RAW.ember, big: true });
   return { mouth, top: V(x, g.position.y + 7.5 * s, z), lit: false };
 }
 export function build(scene) {
   scene.fog = new T.Fog(0xf59a7c, 32, 105);
-  const sky = new T.Mesh(new T.SphereGeometry(160, 24, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false,
+  const sky = new T.Mesh(new T.SphereGeometry(160, 24, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: { low: { value: new T.Color() }, high: { value: new T.Color() }, disc: { value: new T.Color() }, to: { value: V(0, 1, 0) }, star: { value: 0 } },
     vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec3 p;void main(){vec3 d=normalize(p);float h=floor(clamp(d.y*1.6+.1,0.,1.)*9.)/9.;
-      vec3 c=mix(vec3(.92,.32,.2),vec3(.16,.36,.46),smoothstep(0.,.75,h));
-      float s=dot(d,normalize(vec3(-.55,.3,.78)));c=mix(c,vec3(1.,.72,.36),step(.985,s));
+    fragmentShader: `varying vec3 p;uniform vec3 low,high,disc,to;uniform float star;void main(){vec3 d=normalize(p);float h=floor(clamp(d.y*1.6+.1,0.,1.)*9.)/9.;
+      vec3 c=mix(low,high,smoothstep(0.,.75,h));vec3 q=floor(d*150.);float n=fract(sin(dot(q,vec3(12.99,78.23,37.72)))*43758.5);c+=star*step(.9975,n)*smoothstep(.02,.35,d.y)*vec3(.75,.8,1.);
+      float s=dot(d,to);c=mix(c,disc,step(mix(.985,.9925,star),s));
       gl_FragColor=vec4(c,1.);}` }));
   scene.add(sky);
-  scene.add(new T.HemisphereLight(0xffc9a8, 0x4d4a8c, 1.5));
+  const dome = new T.HemisphereLight(0xffc9a8, 0x4d4a8c, 1.5); scene.add(dome);
   const sun = new T.DirectionalLight(0xffd9a0, 3.1); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, { left: -19, right: 19, top: 19, bottom: -19, near: 1, far: 80 }); sun.shadow.bias = -.002; sun.shadow.normalBias = .05;
   scene.add(sun, sun.target);
@@ -69,5 +70,12 @@ export function build(scene) {
     const m = mesh(new T.CylinderGeometry(rnd(.4, .8), rnd(.3, .5), rnd(.5, 1.1), 7, 1, true, 0, rnd(2, 5)), i % 4 ? brick : pale, x, height(x, z) + .1, z, scene);
     m.material.side = T.DoubleSide; m.rotation.set(rnd(-.6, .6), rnd(6), rnd(-.6, .6));
   }
-  return { sky, sun, home, alive: t => { alive(t); grow(t); }, pots, mow, cleaver: new Cleaver(scene) };
+  /* One day takes seven minutes and starts in the evening. Each row: when, horizon, zenith, haze, light from above, light from below and how much, sun or moon and how much, how much night. */
+  const L = (r, g, b) => new T.Color(r, g, b), H = h => new T.Color(h), evening = [L(.92, .32, .2), L(.16, .36, .46), H(0xf59a7c), H(0xffc9a8), H(0x4d4a8c), 1.5, H(0xffd9a0), 3.1, 0], dark = [L(.075, .12, .27), L(.012, .025, .085), H(0x35427a), H(0x8fa6ea), H(0x3a3168), 1.35, H(0xb4c8ff), 1.7, 1];
+  const DAY = [[0, ...evening], [.14, ...evening], [.21, L(.5, .13, .22), L(.05, .1, .24), H(0x8a4a6c), H(0xb897c8), H(0x453a78), 1.45, H(0xff9a78), 0, .5], [.29, ...dark], [.55, ...dark], [.62, L(.55, .3, .4), L(.1, .16, .34), H(0x9a7396), H(0xc4b4dc), H(0x54508c), 1.45, H(0xffc0a0), 0, .4], [.7, L(.98, .55, .4), L(.24, .4, .58), H(0xf2b09a), H(0xffd8c4), H(0x6a6498), 1.5, H(0xffd0a8), 2.7, 0], [.84, L(.95, .74, .5), L(.12, .45, .6), H(0xefc79a), H(0xffeccc), H(0x6f7aa8), 1.6, H(0xfff0cc), 3.2, 0], [1, ...evening]], mix = new T.Color(), hearth = H(C.ember), cold = H(C.ink), self = { night: 0 };
+  const light = (now, at) => { const t = now / 420 % 1; let i = 0; while (t > DAY[i + 1][0]) i++; const a = DAY[i], b = DAY[i + 1], k = smooth(clamp((t - a[0]) / (b[0] - a[0]))), col = n => mix.copy(a[n]).lerp(b[n], k), num = n => lerp(a[n], b[n], k), U = sky.material.uniforms, moon = t > .21 && t < .62;
+    U.low.value.copy(col(1)); U.high.value.copy(col(2)); scene.fog.color.copy(col(3)); dome.color.copy(col(4)); dome.groundColor.copy(col(5)); dome.intensity = num(6); sun.color.copy(col(7)); sun.intensity = num(8); const n = self.night = num(9); U.star.value = clamp(n * 1.6 - .5); U.disc.value.copy(moon ? mix.setRGB(.8, .88, 1) : mix.setRGB(1, .72, .36));
+    const u = moon ? (t - .21) / .41 : t > .6 ? (t - .62) / .59 : (t + .38) / .59, up = Math.sin(clamp(u) * Math.PI); U.to.value.set(moon ? .62 : -.55, moon ? -.12 + up * .62 : -.1 + Math.min(up * .75, .55) * (t < .21 ? .95 : 1), moon ? .6 : .78).normalize(); if (moon) sun.position.copy(at).add(V(24, 24, 18)); else sun.position.copy(at).add(V(-22, 24, 20));
+    for (const m of mouths) m.material.color.copy(cold).lerp(hearth, clamp(n * 1.5) * (.82 + .18 * Math.sin(now * 9 + m.id) * Math.sin(now * 5.3))); };
+  return Object.assign(self, { light, sky, sun, home, alive: t => { alive(t); grow(t); }, pots, mow, cleaver: new Cleaver(scene) });
 }

@@ -142,9 +142,9 @@ export class Cleaver {
         continue;
       }
       b.v.y -= 22 * dt; b.g.position.addScaledVector(b.v, dt); const s = b.w.length(); if (s > .001) b.g.quaternion.premultiply(q.setFromAxisAngle(p.copy(b.w).divideScalar(s), s * dt));
-      if (b.thrown && G.pelt(b)) continue;
+      if (b.foe && G.pelted(b)) continue; if (b.thrown && G.pelt(b)) continue;
       let deep = 0, low = null; for (const k of b.pts) { p.copy(k).applyQuaternion(b.g.quaternion); const d = height(p.x + b.g.position.x, p.z + b.g.position.z) - p.y - b.g.position.y; if (d > deep) { deep = d; low = p.clone(); } }
-      if (low) { b.g.position.y += deep; if (b.frail && b.thrown && b.v.y < -4) { G.crash(b); continue; } b.thrown = false; if (b.v.y < -3) { if (b.hits++ < 2) G.thump(b.g.position, -b.v.y); b.v.y *= -.22; } else { b.hits ||= 1; b.v.y = Math.max(0, b.v.y); } const e = Math.exp(-7 * dt); b.v.x *= e; b.v.z *= e; b.w.multiplyScalar(Math.exp(-3.5 * dt)).addScaledVector(low.cross(UP), 13 * dt); if (b.t > 2.5 && b.w.length() < .25) this.settle(b); } // its weight rolls it over whatever corner it stands on
+      if (low) { b.g.position.y += deep; if (b.foe) { b.foe = null; G.thump(b.g.position, 9); G.crash(b); continue; } if (b.frail && b.thrown && b.v.y < -4) { G.crash(b); continue; } b.thrown = false; if (b.v.y < -3) { if (b.hits++ < 2) G.thump(b.g.position, -b.v.y); b.v.y *= -.22; } else { b.hits ||= 1; b.v.y = Math.max(0, b.v.y); } const e = Math.exp(-7 * dt); b.v.x *= e; b.v.z *= e; b.w.multiplyScalar(Math.exp(-3.5 * dt)).addScaledVector(low.cross(UP), 13 * dt); if (b.t > 2.5 && b.w.length() < .25) this.settle(b); } // its weight rolls it over whatever corner it stands on
     }
   }
 }
