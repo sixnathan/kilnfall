@@ -9,7 +9,7 @@ function kiln(scene, x, z, s, m) {
   const g = new T.Group(); g.position.set(x, height(x, z) - .2, z); g.scale.setScalar(s); scene.add(g);
   const prof = [[2.3, 0], [2.5, 1], [2.1, 2.3], [1, 3.4], [.72, 4.2], [.62, 7], [.85, 7.1], [.85, 7.5], [.5, 7.5]];
   mesh(new T.LatheGeometry(closed(prof, .3), 9), m, 0, 0, 0, g);
-  const mouth = mesh(new T.CylinderGeometry(.75, .75, .3, 8), new T.MeshBasicMaterial({ color: C.ink }), 0, .95, 2.3, g);
+  const mouth = mesh(new T.CylinderGeometry(.75, .75, .3, 8), veil(new T.MeshBasicMaterial({ color: C.ink }), 1), 0, .95, 2.3, g);
   mouth.rotation.x = Math.PI / 2; mouths.push(mouth);
   const solid = { x, z, r: 2.5 * s, neck: g.position.y + 3.2 * s, y: g.position.y, s, prof, lid: .85 * s, top: g.position.y + 7.5 * s, climb: true }; solids.push(solid); props.push({ x, z, y: g.position.y, top: solid.top, r: 2.5 * s, parts: [g], solid, cap: RAW.ember, big: true });
   return { mouth, top: V(x, g.position.y + 7.5 * s, z), lit: false };

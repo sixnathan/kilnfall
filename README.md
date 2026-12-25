@@ -70,6 +70,10 @@ Its hands and eyes flash white for a blow that can be parried, which makes it re
 - **Feint:** parry during your own wind-up.
 - **Teal eyes:** it cannot be blocked. Dodge a rush, jump or dodge a low spin, and jump the ring that runs out from a quake.
 
+## Before every commit
+
+Run `./stamp.sh`. It gives all the game's files one version, so that a browser never mixes old files with new ones after an update.
+
 ## Tuning
 
 - `RULES`, `STRING` and `MOVES` in `src/hero.js`: defence timings, the five-slash string, the heavies.

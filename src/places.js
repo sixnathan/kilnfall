@@ -7,7 +7,7 @@ import { props, RAW } from './cleave.js';
 
 const rock = mat(0xb9604f), cap = mat(0xe2a07c), pale = mat(0xe9c7a0), brick = mat(0xb04a4a), bark = mat(0x5a3350), leaf = mat(0x2f8f8c), leaf2 = mat(0x44a894), bloom = mat(0xf0a8ac, { emissive: 0x6b2f3c }), bloom2 = mat(0xffd0c4, { emissive: 0x6b3a3c });
 [leaf, leaf2, bloom, bloom2].forEach(m => veil(m, leafGap)); veil(bark, .4);
-const crowns = [], glazed = mat(0x44a894);
+const crowns = [], glazed = mat(0x44a894); [rock, cap, pale, brick, glazed].forEach(m => veil(m, 1.6)); // the camera looks through these too
 
 /** A round block to stand on: sides of one colour, top of another. */
 function block(scene, x, z, r, top, side = rock, lid = cap, n = 14) {

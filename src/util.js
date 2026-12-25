@@ -29,7 +29,7 @@ export const seen = { value: V(0, 0, -9) }, leafGap = { value: -.6 }; // on top 
 export function veil(m, gap = 0) {
   m.onBeforeCompile = s => { s.uniforms.seen = seen; s.uniforms.gap = gap.value === undefined ? { value: gap } : gap;
     s.vertexShader = 'varying vec3 vPeek;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvPeek=mvPosition.xyz;');
-    s.fragmentShader = 'varying vec3 vPeek;uniform vec3 seen;uniform float gap;\n' + s.fragmentShader.replace('void main() {', 'void main() {\nfloat along=dot(vPeek,seen)/dot(seen,seen);if(along<1.-gap/length(seen)&&length(vPeek-seen*along)<1.25*along)discard;'); };
+    s.fragmentShader = 'varying vec3 vPeek;uniform vec3 seen;uniform float gap;\n' + s.fragmentShader.replace('void main() {', 'void main() {\nfloat along=dot(vPeek,seen)/dot(seen,seen);if(along<1.-gap/length(seen)&&(length(vPeek)<1.4||(length(vPeek-seen*along)<1.5*along&&vPeek.y>(seen.y-.75)*along)))discard;'); };
   return m;
 }
 
