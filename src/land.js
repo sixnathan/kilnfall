@@ -17,7 +17,7 @@ export function height(x, z) {
 }
 export const wet = p => Math.hypot(p.x - POND.x, p.z - POND.z) < POND.r - .6 && p.y < POND.water;
 
-export const solids = []; // round things: { x, z, r, top }. With no top they go up for ever; climb: true can be climbed; lid is the radius to stand on. A neck is where a kiln narrows
+export const solids = []; // round things: { x, z, r, top }. With no top they go up for ever; climb: true can be climbed; lid is the radius to stand on. A neck is where a kiln narrows. base: the underside of one that is off the ground
 export const decks = []; // flat spans: { x, z, w, d, top }. You pass under them and land on them
 /** How thick a solid is at height y. Kilns narrow as they rise. */
 export function wide(s, y) { if (!s.prof) return s.r; const h = (y - s.y) / s.s, P = s.prof; let i = 0; while (i < P.length - 2 && h > P[i + 1][1]) i++; const [r0, h0] = P[i], [r1, h1] = P[i + 1]; return s.s * lerp(r0, r1, clamp((h - h0) / ((h1 - h0) || 1))); }
@@ -34,7 +34,7 @@ export const footing = (x, z, y) => floor(x, z, y + STEP);
 /** Push a circle at height y out of whatever stands there, and in from the rim. Returns the wall's normal if it touched one. */
 export function collide(p, r, y = p.y) {
   let n = null;
-  for (const s of solids) { if (y >= s.top - STEP) continue; const dx = p.x - s.x, dz = p.z - s.z, d = Math.hypot(dx, dz) || .01, m = wide(s, y) + r;
+  for (const s of solids) { if (y >= s.top - STEP || y + 1.8 < s.base) continue; const dx = p.x - s.x, dz = p.z - s.z, d = Math.hypot(dx, dz) || .01, m = wide(s, y) + r;
     if (d < m) { n = { x: dx / d, z: dz / d, top: s.top ?? 99, s }; p.x = s.x + dx / d * m; p.z = s.z + dz / d * m; } }
   const d = Math.hypot(p.x, p.z); if (d > RADIUS - 1) { p.x *= (RADIUS - 1) / d; p.z *= (RADIUS - 1) / d; }
   return n;
@@ -42,6 +42,6 @@ export function collide(p, r, y = p.y) {
 /** How much of the way from a to b is open, for the camera. */
 export function sight(a, b) {
   for (let i = 1; i <= 24; i++) { const t = i / 24, x = lerp(a.x, b.x, t), y = lerp(a.y, b.y, t), z = lerp(a.z, b.z, t);
-    for (const s of solids) if (s.r > .7 && y < (s.top ?? 99) + .1 && Math.hypot(x - s.x, z - s.z) < (y > s.neck ? s.r * .42 : s.r) + .3) return Math.max(.16, (i - 1) / 24); }
+    for (const s of solids) if (s.r > .7 && y < (s.top ?? 99) + .1 && !(y < s.base) && Math.hypot(x - s.x, z - s.z) < (y > s.neck ? s.r * .42 : s.r) + .3) return Math.max(.16, (i - 1) / 24); }
   return 1;
 }

@@ -21,6 +21,7 @@ Then open http://localhost:5173. There is no build step and nothing to install: 
 | Climb a golem | jump at it while pushing towards it. Slash drives the sword in, deepest near the top. It cannot reach you there, but after a few seconds its eyes go teal and it shakes you off |
 | Pick up, toss | E (a round-pot button on a phone, RB on a gamepad) takes the nearest pot or cut piece. E again tosses it up in front of you, to be cut out of the air; slash throws it. What is too heavy to lift has to be cut smaller |
 | Camera | mouse, or arrow keys |
+| Wake the colossus | hit the hill in the west, or press T |
 | Sandbox | When the last golem falls, more get up out of the sand a few seconds later, and every third time it is a giant. G adds a golem, B adds a giant, X clears them and keeps it quiet until you add another, P makes them stop or start fighting |
 | Sound | M turns it off and on |
 
@@ -35,6 +36,16 @@ Paths lead from the round courtyard to a pond with stepping dishes and a blossom
 A day lasts seven minutes and starts in the evening. At night the kilns are lit and there are fireflies. The music is made up as it plays, and drums come in when something is after you.
 
 Birds wheel overhead, sweep low past you and peck about on the sand. Jump and slash to cut one out of the air, or creep up on the ones on the ground: running scares them off. More fly in to replace any you cut.
+
+## The colossus
+
+The hill in the west is asleep. Hit it, press T, or clear six waves, and it gets up. While it is awake no more golems come.
+
+1. **It walks.** Slash the yellow bands on its ankles, or climb a leg and drive the sword in. When both legs go, it falls.
+2. **It is down.** Climb on to its hips and break the three yellow seals round its chest. The tiles fall off.
+3. **The climb.** Go up the bare chest and the head, and break the crown.
+
+Its hands and eyes flash white for a blow that can be parried, which makes it reel. Teal means jump or dodge. Its boulders can be parried back at it. Trees, kilns and golems under its feet are crushed. Some minutes after it falls the hill heaps itself up again.
 
 ## Rules of the fight
 
@@ -51,6 +62,8 @@ Birds wheel overhead, sweep low past you and peck about on the sand. Jump and sl
 - **String:** all five slashes share one reach and hit area, and the first four one timing. The fifth goes over the head, hits twice as hard and is slower.
 - **Heavies** (R with a direction): left whirl (A), right whirl (D), pounce (W), rising cut (S), leaping overhead slam (none). In the air, R dives.
 - **Parry:** a golem's eyes flash white just before a blow lands. Parry within 0.2 s and your next slash hits double. Hasty presses shrink the window to 0.13 s, 0.07 s, then nothing; half a second's calm or a clean parry restores it.
+- **Last-moment dodge:** a dodge begun within 0.24 s of the blow earns the same double hit as a parry, against teal attacks too.
+- **Plunging:** a heavy in the air hits harder the further you have fallen.
 - **Posture** (yellow line under your health): blocking fills yours, and a full bar leaves you open for 1.2 s. A parry can never break you. It drains after 1 s without a blow, twice as fast while you hold block, and more slowly the more hurt you are. It does not drain while you attack, run or dodge.
 - **Golem posture:** slashes, heavies and parries fill it. A broken golem is open for 2.4 s, and heavies do 2.5 times their damage. Miss the chance and it gets up still shaken.
 - **Dodge:** 0.5 s long, and safe for the first 0.4 s.
@@ -64,6 +77,7 @@ Birds wheel overhead, sweep low past you and peck about on the sand. Jump and sl
 - `Hero.draw` and `Hero.rest` in `src/hero.js`: walk, run, cloak, and what the knight does when left alone. `HOLD`: how the sword is carried.
 - `SIZE` in `src/golem.js`: how big golems are.
 - `KINDS` in `src/golem.js`: the four builds, their shapes and which attacks they use. `G.split` in `src/main.js`: how each comes apart.
+- `src/colossus.js`: the colossus. `LANDS` and `TEAL` are when its blows land; `mark(...)` sets how much each weak place can take.
 - `score` in `src/fx.js`: the music. `DAY` in `src/world.js`: the colours of the day. `tides` in `src/main.js`: when more golems come.
 - `LOSSES` and `Golem.lose` in `src/golem.js`: when golems lose parts, and which.
 - `Hero.hang` in `src/hero.js`: how the greatsword droops and drags. `scar` and `groove` in `src/fx.js`: the marks it leaves.
