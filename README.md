@@ -31,7 +31,9 @@ Leave him alone and he plants the sword and stands behind it, and in the end goe
 
 ## The basin
 
-Paths lead from the round courtyard to a pond with stepping dishes and a blossom tree, a stepped rock to climb, a broken bridge with gaps to leap, and the ribs of a giant pot to run through. Anything flat can be stood on. Trees, pillars, banner poles, pots and reeds and the great ribs can be cut with any swing, and boulders and whole kilns with a heavy or the fifth slash. They part along the line the blade took, and every piece can be cut again, picked up and thrown. Large pieces are in the way and can be stood on. A falling tree or pillar hurts golems under it. Everything comes back once you have been away a while. Golems cannot climb.
+The basin is about 220 m across, and paths lead from the round courtyard in the middle to fourteen places: a pond with stepping dishes, a stepped rock, a broken bridge with gaps to leap, the ribs of a giant pot, a watchtower with a stair round the outside, a stone cat as tall as a tower, a great bell to hit, a field of giant swords, a potter's wheel that still turns and takes you with it, three flat-topped rocks with bridges between them, a potters' yard full of jars, a blossom grove, a windmill, and the hill in the west. Anything flat can be stood on. Trees, pillars, banner poles, pots and reeds and the great ribs can be cut with any swing, and boulders and whole kilns with a heavy or the fifth slash. They part along the line the blade took, and every piece can be cut again, picked up and thrown. Large pieces are in the way and can be stood on. A falling tree or pillar hurts golems under it. Everything comes back once you have been away a while. Golems cannot climb.
+
+Golems sleep in the open country between, at least 40 m apart. One wakes only when you are almost on top of it (3 m if you walk, 5 m if you run), gives up when you are 24 m away, and goes home to sleep. One you have broken is back about two minutes later, once you are well away.
 
 A day lasts seven minutes and starts in the evening. At night the kilns are lit and there are fireflies. The music is made up as it plays, and drums come in when something is after you.
 
@@ -39,7 +41,7 @@ Birds wheel overhead, sweep low past you and peck about on the sand. Jump and sl
 
 ## The colossus
 
-The hill in the west is asleep. Hit it, press T, or clear six waves, and it gets up. While it is awake no more golems come.
+The hill in the west is asleep. Hit it or press T, and it gets up. While it is awake no more golems come.
 
 1. **It walks.** Slash the yellow bands on its ankles, or climb a leg and drive the sword in. When both legs go, it falls.
 2. **It is down.** Climb on to its hips and break the three yellow seals round its chest. The tiles fall off.

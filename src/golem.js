@@ -23,7 +23,7 @@ export const KINDS = {
   beast: { hp: 28, hip: .78, ll: 1.05, sw: .85, sh: .6, sz: .95, up: .95, lo: 1.05, ky: .8, kz: 1.35, head: [.55, 1.2], r: 1.2, far: 1.3, h: .95, mid: .7, pace: 1.35, fist: .9, prof: [[1.1, 0], [1.25, .4], [1.05, .95], [.6, 1.4]], near: ['flurry', 'quake', 'flurry', 'sweep'], away: ['rush', 'hurl'], col: 0xb84a3c, big: 0x2f6b55, band: C.bone } };
 export class Golem {
   constructor(scene, x, z, s = 1, kind = 'pot') {
-    const K = this.K = KINDS[kind]; this.kind = kind; this.scene = scene; this.boss = s > 1.4; s *= SIZE; this.s = s; this.r = K.r * s; this.h = K.h; this.pos = V(x, height(x, z), z); this.face = Math.atan2(-x, -z);
+    const K = this.K = KINDS[kind]; this.kind = kind; this.scene = scene; this.boss = s > 1.4; s *= SIZE; this.s = s; this.r = K.r * s; this.h = K.h; this.pos = V(x, height(x, z), z); this.face = Math.atan2(-x, -z); this.home = this.pos.clone();
     this.hp = this.max = K.hp * (this.boss ? 3.1 : 1); this.post = 0; this.postMax = this.boss ? 18 : 8; this.calm = 9; this.state = 'asleep'; this.t = 0; this.up = 0; this.phase = rnd(6); this.cool = rnd(.3, 1); this.flash = 0; this.push = V(); this.lean = 0; this.n = 0; this.short = 0; this.sunk = 0; this.wounds = []; this.risen = 1; const crown = this.crown = Math.max(K.prof[K.prof.length - 1][1], K.head[0] + .75);
     this.perch = { golem: this, x, z, y: this.pos.y, s, r: this.r, prof: [...K.prof, [.42, crown]], top: this.pos.y + crown * s, climb: true, dx: 0, dz: 0, turn: 0 }; // what the knight holds on to when he climbs it
     const g = this.g = new T.Group(); g.scale.setScalar(s); g.rotation.order = 'YXZ'; scene.add(g);
@@ -105,12 +105,15 @@ export class Golem {
   update(dt, hero, g) {
     this.t += dt; this.calm += dt; if (this.calm > 2.5 && !this.busy) this.post = Math.max(0, this.post - dt * 2);
     if (this.state === 'dead') { if (this.t > 1) this.gone = true; return; }
-    const dx = hero.pos.x - this.pos.x, dz = hero.pos.z - this.pos.z, dist = Math.hypot(dx, dz), want = Math.atan2(dx, dz), alive = hero.state !== 'dead';
+    const dx = hero.pos.x - this.pos.x, dz = hero.pos.z - this.pos.z, dist = Math.hypot(dx, dz), want = Math.atan2(dx, dz), alive = hero.state !== 'dead', heed = this.r + (Math.hypot(hero.vel.x, hero.vel.z) > 3.4 ? 5 : 3) * (this.boss ? 1.3 : 1); let goal = want; // how near he can come: nearer still if he walks
+    if (this.state === 'asleep' && dist > 75) { this.g.visible = false; return; } this.g.visible = true;
     let walk = 0, turn = 0; const quick = this.quick, K = this.K, s = this.s, ridden = this.ridden = hero.state === 'climb' && hero.hold === this.perch, x0 = this.pos.x, z0 = this.pos.z, f0 = this.face; this.ride = ridden ? (this.ride || 0) + dt : Math.max(0, (this.ride || 0) - dt * 2); if (ridden && this.state === 'asleep') this.go('waking');
     switch (this.state) {
-      case 'asleep': if (alive && dist < (this.boss ? 19 : 12)) { this.go('waking'); g.sound('wake'); } break;
+      case 'asleep': if (alive && g.fight && dist < heed) { this.go('waking'); g.sound('wake'); } break;
       case 'waking': this.up = smooth(clamp(this.t / 1.1)); turn = 2; if (this.t > 1.2) this.go('stalk'); break;
-      case 'stalk': turn = 3.2; this.cool -= dt * quick; if (ridden) { turn = 1.5; walk = 2.2; if (this.ride > (this.boss ? 4.6 : 3.4)) { this.go('buck'); g.sound('groan'); } break; } if (!alive || !g.fight) break;
+      case 'home': { const hx = this.home.x - this.pos.x, hz = this.home.z - this.pos.z; if (ridden || (alive && g.fight && (dist < heed || this.calm < .3))) { this.go('stalk'); break; } if (Math.hypot(hx, hz) < 1.5 || this.t > 25) { this.go('settle'); break; } goal = Math.atan2(hx, hz); turn = 2.2; walk = 2.6 * K.pace; break; } // he got away: back to bed
+      case 'settle': this.up = 1 - smooth(clamp(this.t / 1.6)); if (this.t > 1.7) this.go('asleep'); break;
+      case 'stalk': if (!ridden && this.calm > 2 && dist > (this.boss ? 32 : 24)) { this.go('home'); break; } turn = 3.2; this.cool -= dt * quick; if (ridden) { turn = 1.5; walk = 2.2; if (this.ride > (this.boss ? 4.6 : 3.4)) { this.go('buck'); g.sound('groan'); } break; } if (!alive || !g.fight) break;
         if (dist > this.r + 1.7) walk = (this.boss ? 3.7 : 3) * K.pace * quick;
         // only two golems may swing at once; the rest keep circling
         if (this.cool < 0 && (dist < this.r + 2.4 || (dist > this.r + 3.6 && dist < this.r + 11 && Math.random() < dt * 1.4)) && g.attackers() < 2) { this.go(this.choose(dist < this.r + 3)); g.sound('groan'); } break;
@@ -136,7 +139,7 @@ export class Golem {
       case 'stagger': if (this.t > 2.4) { this.go('stalk'); this.post = this.postMax * .6; // missed your chance: it stands up still shaken
         this.cool = .5; } break;
     }
-    if (this.maim > .35) walk = Math.min(walk, .3); else if (walk < 6) walk *= [1, .8, .6][this.lame]; const aim = want + (this.headless && this.state === 'stalk' ? Math.sin(this.phase * .7 + this.calm * 1.7) * .55 : 0); // without eyes it can only guess
+    if (this.maim > .35) walk = Math.min(walk, .3); else if (walk < 6) walk *= [1, .8, .6][this.lame]; const aim = goal + (this.headless && this.state === 'stalk' ? Math.sin(this.phase * .7 + this.calm * 1.7) * .55 : 0); // without eyes it can only guess
     this.tv = damp(this.tv || 0, clamp(angDiff(this.face, aim) * 5, -turn, turn), 9, dt); this.face += this.tv * dt; walk = this.go2 = walk > 6 ? walk : damp(Math.min(this.go2 || 0, 5), walk, 6, dt); const treads = walk > .4; // heavy things are slow to start and slow to stop
     this.pos.x += (Math.sin(this.face) * walk + this.push.x) * dt; this.pos.z += (Math.cos(this.face) * walk + this.push.z) * dt; this.push.multiplyScalar(Math.exp(-7 * dt)); collide(this.pos, this.r);
     for (const o of g.golems) if (o !== this && o.state !== 'dead') { const ex = this.pos.x - o.pos.x, ez = this.pos.z - o.pos.z, e = Math.hypot(ex, ez) || .1, m = this.r + o.r + .4; if (e < m) { this.pos.x += ex / e * (m - e) * .5; this.pos.z += ez / e * (m - e) * .5; } }
@@ -166,7 +169,7 @@ export class Golem {
     if (st === 'recoil') { H.forEach((h, i) => h.set((i * 2 - 1) * 1.7, 2.3, -.7)); lean = -.35; snap = 24; }
     if (st === 'stagger') { H.forEach((h, i) => h.set((i * 2 - 1) * 1.6, .5, -.3)); lean = -.3 + Math.sin(t * 9) * .05; }
     // whatever it has lost, the rest makes up for
-    const lame = this.lame, bare = !this.armed.length, idle = st === 'stalk' || st === 'waking', c = this.age = (this.age || 0) + dt, mm = this.maim = Math.max(0, (this.maim || 0) - dt * 1.1), hurt = smooth(clamp(mm * 2.2)); let tilt = 0, sit = 0, hop = 0, reach = 0; if (st !== 'sweep' && st !== 'spin') this.tw = angDiff(0, this.tw || 0);
+    const lame = this.lame, bare = !this.armed.length, idle = st === 'stalk' || st === 'waking' || st === 'home' || st === 'settle', c = this.age = (this.age || 0) + dt, mm = this.maim = Math.max(0, (this.maim || 0) - dt * 1.1), hurt = smooth(clamp(mm * 2.2)); let tilt = 0, sit = 0, hop = 0, reach = 0; if (st !== 'sweep' && st !== 'spin') this.tw = angDiff(0, this.tw || 0);
     if (st === 'leap') { const a = .65 / q, b = 1.4 / q; sit = t < a ? K.hip * .55 : t > b ? K.hip * .5 * clamp(1 - (t - b) * 1.6) : 0; if (t > a && t < b) hop = Math.sin((t - a) / (b - a) * Math.PI) * 2; } if (st === 'quake') { const a = .95 / q, k = clamp((t - a + .4) / .4); hop = k < 1 ? Math.sin(k * Math.PI) * .45 : 0; }
     if (idle && this.headless && lame < 2) { H.forEach((h, i) => h.set((i * 2 - 1) * (.75 + Math.sin(c * 1.3 + i) * .35), 1.25 + Math.sin(c * 2.1 + i * 2) * .3, 1.25 + Math.sin(c * 1.7 + i * 3) * .3)); tilt += Math.sin(c * 1.6) * .11; lean += .1 + Math.sin(c * 1.1) * .08; }
     if (this.four && lame < 2) for (const l of this.legs) if (l.cut) { tilt -= l.k * .09; lean += l.z * .12; sit += .06; } // it sags towards the missing corner

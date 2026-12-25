@@ -85,7 +85,7 @@ export class Colossus {
   /** Something a blow can come from. */
   from(p) { return { pos: p, boss: true, s: 3, r: 2, h: 1, state: 'blow', tint: this.tint, parried: G => this.parried(G) }; }
   update(dt, hero, G) {
-    this.t += dt; this.clock += dt; const st = this.state, t = this.t, dx = hero.pos.x - this.pos.x, dz = hero.pos.z - this.pos.z, dist = Math.hypot(dx, dz), want = Math.atan2(dx, dz), on = this.on = this.storey(hero), held = this.held = hero.state === 'climb' && hero.hold?.titan === this, there = hero.state !== 'dead' && G.fight; this.ride = held ? this.ride + dt : 0;
+    this.t += dt; this.clock += dt; const st = this.state, t = this.t, dx = hero.pos.x - this.pos.x, dz = hero.pos.z - this.pos.z, dist = Math.hypot(dx, dz), want = Math.atan2(dx, dz), on = this.on = this.storey(hero), held = this.held = hero.state === 'climb' && hero.hold?.titan === this, there = hero.state !== 'dead' && G.fight && dist < 60; this.ride = held ? this.ride + dt : 0;
     let turn = 0, hips = this.phase === 0 ? SLEEP : this.phase === 1 ? STAND : KNEEL, quick = this.phase === 3 ? 1.12 : 1;
     if (st === 'rise') { const k = smooth(clamp(t / 4)); this.hips = lerp(SLEEP, STAND, k); G.quiver(.12, this.pos); if (Math.random() < dt * 40) { const a = rnd(TAU); G.dust(V(this.pos.x + Math.sin(a) * 9, this.pos.y + .3, this.pos.z + Math.cos(a) * 9), 6); } if (t > 4) { G.sound('groan'); G.quiver(.4, this.pos); this.go(on || held ? 'shudder' : 'stalk'); this.cool = 1.4; } }
     else if (st === 'stalk') {

@@ -3,16 +3,20 @@ import { clamp, lerp, smooth } from './util.js';
 /* The lie of the land: how high the ground is, what can be stood on, and what is in the way.
    Nothing is drawn here; places.js and world.js draw what this describes. */
 
-export const RADIUS = 44;
-export const POND = { x: -15, z: 25, r: 8.5 };
+export const RADIUS = 112;
+export const POND = { x: -38, z: 56, r: 8.5 };
+/** Where everything is. Each place stands well apart, on ground that is level for `r` around it. */
+export const SITES = { steps: { x: 52, z: -14, r: 0 }, bridge: { x: 1, z: -56, r: 17 }, ribs: { x: 46, z: 50, r: 0 }, lair: { x: -72, z: -10, r: 8 }, spire: { x: -46, z: -58, r: 8 }, idol: { x: 10, z: -96, r: 11 }, bell: { x: 92, z: 14, r: 8 }, swords: { x: 84, z: -46, r: 0 }, wheel: { x: 78, z: 62, r: 11 }, mesas: { x: 48, z: -78, r: 0 }, jars: { x: -88, z: 34, r: 10 }, grove: { x: -14, z: 90, r: 8 }, mill: { x: 30, z: 90, r: 5 } };
 const rolling = (x, z) => {
   const r = Math.hypot(x, z), h = Math.sin(x * .13 + 1) * Math.cos(z * .11) * .95 + Math.sin(x * .05 - z * .07) * 1.05;
-  return h * clamp((r - 6) / 9) + smooth(clamp((r - RADIUS) / 26)) * (6.5 + Math.sin(Math.atan2(z, x) * 5) * 1.6); // long dunes roll up out of the basin
+  return (h + Math.sin(x * .031 + 2) * Math.cos(z * .035 + .6) * 1.9 * smooth(clamp((r - 18) / 24))) * clamp((r - 6) / 9) + smooth(clamp((r - RADIUS) / 26)) * (6.5 + Math.sin(Math.atan2(z, x) * 5) * 1.6); // long dunes roll up out of the basin
 };
+for (const s of Object.values(SITES)) s.y = rolling(s.x, s.z); const flat = Object.values(SITES).filter(s => s.r);
 POND.bank = rolling(POND.x, POND.z); POND.water = POND.bank - .3;
 /** The bare ground. */
 export function height(x, z) {
-  const h = rolling(x, z), d = Math.hypot(x - POND.x, z - POND.z); if (d > POND.r + 6) return h;
+  let h = rolling(x, z); for (const s of flat) { const d = Math.abs(x - s.x) < s.r + 9 ? Math.hypot(x - s.x, z - s.z) : 99; if (d < s.r + 9) { h = lerp(s.y, h, smooth(clamp((d - s.r) / 9))); break; } }
+  const d = Math.hypot(x - POND.x, z - POND.z); if (d > POND.r + 6) return h;
   return lerp(POND.bank, h, smooth(clamp((d - POND.r) / 6))) - .6 * smooth(clamp((POND.r - d) / 2.5));
 }
 export const wet = p => Math.hypot(p.x - POND.x, p.z - POND.z) < POND.r - .6 && p.y < POND.water;

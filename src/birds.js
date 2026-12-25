@@ -31,7 +31,7 @@ class Bird {
     this.wings = [1, -1].map(s => { const a = new T.Group(), b = new T.Group(); a.rotation.order = b.rotation.order = 'YZX'; a.position.set(.09 * s, .06, .06); b.position.x = IN * s; g.add(a); a.add(b); mesh(board(IN, .3, .25, .02, .06, s), bone, 0, 0, 0, a); mesh(board(OUT, .25, .07, .2, .045, s), dusk, 0, 0, 0, b); return { s, a, b }; });
   }
   /** Fly in from beyond the dunes. */
-  arrive() { const a = rnd(6.28); this.pos.set(Math.sin(a) * 58, 0, Math.cos(a) * 58); this.pos.y = height(this.pos.x, this.pos.z) + rnd(5, 9); this.vel.set(-Math.sin(a), 0, -Math.cos(a)).multiplyScalar(8); this.down = false; this.gone = 0; this.g.visible = true; }
+  arrive(near) { const a = rnd(6.28); this.pos.set(near.x + Math.sin(a) * 50, 0, near.z + Math.cos(a) * 50); this.pos.y = height(this.pos.x, this.pos.z) + rnd(5, 9); this.vel.set(-Math.sin(a), 0, -Math.cos(a)).multiplyScalar(8); this.down = false; this.gone = 0; this.g.visible = true; }
   startle(from, hard = 1) { const d = this.pos.clone().sub(from).setY(0).normalize(); if (this.down) { this.down = false; this.effort = 1.5; this.vel.set(d.x * 4.5 + rnd(-1.5, 1.5), rnd(4.5, 6), d.z * 4.5 + rnd(-1.5, 1.5)); } else this.vel.addScaledVector(d, 4 * hard).add(V(0, 2.5 * hard, 0)); this.scare = rnd(.6, 1.1); }
   fly(dt, goal, speed) {
     const p = this.pos, v = this.vel, to = goal.clone().sub(p), d = to.length() || 1, ground = Math.max(roof(p.x, p.z), roof(p.x + v.x * .5, p.z + v.z * .5), roof(p.x + v.x, p.z + v.z));
@@ -58,7 +58,7 @@ class Bird {
 function roof(x, z) { let f = height(x, z); for (const s of solids) if (s.top > f && Math.abs(x - s.x) < 3 && Math.hypot(x - s.x, z - s.z) < Math.max(s.lid ? s.lid * 2.2 : 0, s.r) + .5) f = s.top; return f; }
 
 /** Open sand to come down on. */
-const PATCHES = [[3, 7], [-7, 1], [8, -3], [-3, -11], [16, 7], [-14, 10], [3, 19], [-17, -9], [22, 14], [-25, 5], [9, -20], [-12, -28]];
+const PATCHES = [[3, 7], [-7, 1], [8, -3], [-3, -11], [16, 7], [-14, 10], [3, 19], [-17, -9], [22, 14], [-25, 5], [9, -20], [-12, -28], ...Array.from({ length: 40 }, (_, i) => { const a = i * 2.39996, r = 24 + Math.sqrt(i / 40) * 78; return [Math.sin(a) * r, Math.cos(a) * r]; })];
 
 export class Birds {
   constructor(scene) {
@@ -69,7 +69,7 @@ export class Birds {
   /** Where a party is making for. */
   lead(p, dt, hero) {
     const t = this.t, g = p.goal, was = g.clone();
-    if (p.kind === 'high') { const a = t * .21, r = 25 + Math.sin(t * .13) * 5; g.set(Math.sin(a) * r, 0, Math.cos(a) * r); g.y = height(g.x, g.z) + 7.5 + Math.sin(t * .17) * 2; }
+    if (p.kind === 'high') { const a = t * .21, r = 25 + Math.sin(t * .13) * 5; g.set(this.mid.x * .8 + Math.sin(a) * r, 0, this.mid.z * .8 + Math.cos(a) * r); g.y = height(g.x, g.z) + 7.5 + Math.sin(t * .17) * 2; }
     else if (p.kind === 'low') { const a = t * .5; g.set(this.mid.x + Math.sin(a) * 12, 0, this.mid.z + Math.sin(a * 2) * 5.5); g.y = height(g.x, g.z) + 2.5 + Math.sin(a) ** 2 * 2.6; } // a figure of eight that crosses over the knight
     else if (p.up > 0) { p.up -= dt; const a = t * .8 + p.j; g.set(p.spot[0] + Math.sin(a) * 7, 0, p.spot[1] + Math.cos(a) * 7); g.y = height(g.x, g.z) + 4.5; } else g.set(p.spot[0], height(...p.spot), p.spot[1]);
     if (g.distanceToSquared(was) > 1e-6) p.head = Math.atan2(g.x - was.x, g.z - was.z);
@@ -82,7 +82,7 @@ export class Birds {
       this.lead(p, dt, hero.pos);
       if (p.kind === 'sand' && p.birds.some(b => b.down && !b.gone && b.pos.distanceTo(hero.pos) < near)) this.flush(p, hero.pos, G);
       for (const b of p.birds) {
-        if (b.gone) { if (this.t > b.gone) b.arrive(); else continue; }
+        if (b.gone) { if (this.t > b.gone) b.arrive(this.mid); else continue; }
         if (b.down) b.sit(dt); else {
           this.place(p, b, goal); b.landing = p.kind === 'sand' && p.up <= 0 && Math.hypot(goal.x - b.pos.x, goal.z - b.pos.z) < 5; if (p.kind === 'sand' && !b.landing && p.up <= 0) goal.y += 4;
           b.fly(dt, goal, b.landing ? 3.2 : 7.5); if (b.landing && b.pos.y < height(b.pos.x, b.pos.z) + .3 && b.scare < 0) { b.down = true; b.hop = 0; }
