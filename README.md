@@ -1,6 +1,6 @@
 # Kilnfall
 
-A sword-fighting sandbox in chunky pixels. You are an old knight in mossy, worn-out plate with a greatsword longer than you are. The pots have got up and walked.
+A sword-fighting sandbox in chunky pixels. You are a black tomcat the size of a bear, in mossy, worn-out plate, with a greatsword longer than you are. The pots have got up and walked.
 
     npm run dev
 
@@ -25,9 +25,9 @@ Then open http://localhost:5173. There is no build step and nothing to install: 
 | Sandbox | When the last golem falls, more get up out of the sand a few seconds later, and every third time it is a giant. G adds a golem, B adds a giant, X clears them and keeps it quiet until you add another, P makes them stop or start fighting |
 | Sound | M turns it off and on |
 
-On a phone, the left half of the screen is a stick (push it all the way to run) and dragging the right half turns the camera. Gamepads work too. Leaves, golems and kilns open a round window when they would hide the knight.
+On a phone, the left half of the screen is a stick (push it all the way to run) and dragging the right half turns the camera. Gamepads work too. Leaves, golems and kilns open a round window when they would hide the cat.
 
-Leave the knight alone and he shoulders the sword, and in the end goes down on one knee behind it. Golems have no health bars: their clay blackens as they are hurt, and they tremble when their posture is about to break.
+Leave him alone and he plants the sword and stands behind it, and in the end goes down on one knee. Golems have no health bars: their clay blackens as they are hurt, and they tremble when their posture is about to break.
 
 ## The basin
 
@@ -49,7 +49,7 @@ Its hands and eyes flash white for a blow that can be parried, which makes it re
 
 ## Rules of the fight
 
-- **Weight:** the knight swings the sword in both hands. The blade is hauled back, gathers speed round a full arc and drags him after it, and each cut starts where the last one ended. Slashes land 0.34 s after the click (the fifth 0.48 s), air slashes 0.2 s, heavies 0.4 to 0.55 s. 
+- **Weight:** the cat swings the sword in both hands. The blade is hauled back, gathers speed round a full arc and drags him after it, and each cut starts where the last one ended. Slashes land 0.34 s after the click (the fifth 0.48 s), air slashes 0.2 s, heavies 0.4 to 0.55 s. 
 - **Taking golems apart:** as a golem is hurt it loses whatever the blade was nearest: a fist, the rest of the arm, a leg, its head, slabs of its belly. It fights on with what is left. On one leg it hops and leans on an arm, with none it hauls itself along, without a head it gropes about, and with no arms it throws its whole body. The timings to parry stay the same. The last blow cuts up what remains.
 - **Four kinds of golem**, each with its own ways to fight and to fall apart:
   - *Pot:* slam, sweep, three-blow flurry, rush, thrown boulder. Falls in two.
@@ -78,7 +78,7 @@ Run `./stamp.sh`. It gives all the game's files one version, so that a browser n
 
 - `RULES`, `STRING` and `MOVES` in `src/hero.js`: defence timings, the five-slash string, the heavies.
 - `Golem.update` in `src/golem.js`: attacks and wind-ups.
-- `Hero.draw` and `Hero.rest` in `src/hero.js`: walk, run, cloak, and what the knight does when left alone. `HOLD`: how the sword is carried.
+- `Hero.draw` and `Hero.rest` in `src/hero.js`: walk, run, cloak, and what the cat does when left alone. `HOLD`: how the sword is carried.
 - `SIZE` in `src/golem.js`: how big golems are.
 - `KINDS` in `src/golem.js`: the four builds, their shapes and which attacks they use. `G.split` in `src/main.js`: how each comes apart.
 - `src/colossus.js`: the colossus. `LANDS` and `TEAL` are when its blows land; `mark(...)` sets how much each weak place can take.
