@@ -79,7 +79,7 @@ const G = {
   /** The instant a blow is let go: the air, the stamp of the front foot, and the camera dragged after the blade. */
   heave(m, h) { snd.play(m.heavy || m.last ? 'great' : 'swing', m.side < 0 ? 1 : 0); snd.play('pad'); if (h.y < .05 && m.heavy) G.dust(h.pos, 3); const w = m.heavy || m.last ? 1.5 : 1; kick.x.v += (m.side || 0) * -4.2 * w; kick.y.v += (m.side ? -1 : -4.4) * w; kick.z.v += 2.6 * w; },
   /** An iron foot comes down. */
-  tread(h, fast) { snd.play('tread', fast ? 1 : 0); if (fast) G.dust(h.pos, 1); },
+  tread(h, fast) { snd.play('tread', fast ? 1 : 0); if (!h.deck && !wet(h.pos)) { const s = Math.floor(h.phase * 2) % 2 ? -1 : 1, c = Math.cos(h.face), q = Math.sin(h.face), z = fast ? .5 : .34; fx.print(V(h.pos.x + s * .2 * c + z * q, 0, h.pos.z - s * .2 * q + z * c), h.face - s * .1, h.pos.y); } if (fast) G.dust(h.pos, 1); },
   touchdown(h, v) { snd.play('tread', 1); if (v > 6) { snd.play('step'); shake = Math.max(shake, Math.min(.22, v * .013)); G.dust(h.pos, 5); } },
   thud(p) { snd.play('step'); shake = Math.max(shake, .16); fx.ring(p, 1.7, 0xffe3c2); },
   groove(p) { if (!wet(p)) fx.groove(p); },

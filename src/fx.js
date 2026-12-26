@@ -26,10 +26,12 @@ export class FX {
     const step = l ? l.t.distanceTo(t) : 0; if (l && step < .07) return; this.run += step;
     this.pts.push({ b: b.clone(), t: t.clone(), age: 0, power, id: this.stroke, in: Math.min(1, this.run / 1.4) }); if (this.pts.length > N) this.pts.shift();
   }
-  mark(a, b, wa, wb, d, y) { const i = this.mk = (this.mk + 1) % MARKS, P = this.mg.attributes.position, l = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = (b.z - a.z) / l, nz = -(b.x - a.x) / l; Object.assign(this.marks[i], { t: 0, d });
+  mark(a, b, wa, wb, d, y, ink = 1) { const i = this.mk = (this.mk + 1) % MARKS, P = this.mg.attributes.position, l = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = (b.z - a.z) / l, nz = -(b.x - a.x) / l; Object.assign(this.marks[i], { t: 0, d, ink });
     [[a, wa], [a, -wa], [b, wb], [b, -wb]].forEach(([p, w], j) => { const x = p.x + nx * w, z = p.z + nz * w; P.setXYZ(i * 4 + j, x, floor(x, z, y + .4) + .03, z); }); P.needsUpdate = true; }
   /** The line a dragged blade leaves. */
   groove(p) { const l = this.last; if (l && l.distanceTo(p) < .16) return; if (l && l.distanceTo(p) < .7) this.mark(l, p, .035, .035, 5, p.y); this.last = p.clone(); }
+  /** A footprint: a narrow heel and a broad toe. */
+  print(p, face, y) { const f = V(Math.sin(face), 0, Math.cos(face)); this.mark(p.clone().addScaledVector(f, -.13).setY(y), p.clone().addScaledVector(f, .2).setY(y), .065, .11, 9, y, .75); }
   /** One deep cut and a few cracks running out of it. */
   scar(p, face, long) { const at = (a, r) => V(p.x + Math.sin(face + a) * r, p.y, p.z + Math.cos(face + a) * r), mid = at(0, long * .2); this.mark(at(Math.PI, long * .55), mid, .015, .13, 8, p.y); this.mark(mid, at(0, long * .8), .13, .01, 8, p.y);
     for (const a of [-.75, .55, 2.5]) { const r = long * rnd(.2, .3), k = at(a + rnd(-.2, .2), r); this.mark(p, k, .05, .035, 8, p.y); this.mark(k, at(a * .7, r + long * rnd(.12, .22)), .035, .005, 8, p.y); } }
@@ -38,7 +40,7 @@ export class FX {
   update(dt, real) {
     this.shards.update(dt); this.puffs.update(dt); this.sparks.update(dt); this.feathers.update(dt); this.flies.update(dt);
     this.quiet += dt; this.pts.forEach(p => p.age += dt); this.pts = this.pts.filter(p => p.age < LIFE); // it ages with the fight, so it holds still with the blade when a blow lands
-    const MK = this.mg.attributes.color; this.marks.forEach((m, i) => { m.t += dt; const a = .5 * clamp((m.d - m.t) / (m.d * .6)); for (let j = 0; j < 4; j++) MK.setXYZW(i * 4 + j, .16, .045, .05, a); }); MK.needsUpdate = true;
+    const MK = this.mg.attributes.color; this.marks.forEach((m, i) => { m.t += dt; const a = .5 * (m.ink ?? 1) * clamp((m.d - m.t) / (m.d * .6)); for (let j = 0; j < 4; j++) MK.setXYZW(i * 4 + j, .16, .045, .05, a); }); MK.needsUpdate = true;
     const P = this.g.attributes.position, K = this.g.attributes.color, n = this.pts.length;
     this.pts.forEach((p, i) => { const k = 1 - p.age / LIFE, b = p.b.clone().lerp(p.t, 1 - .5 * k * p.in), a = k * k * p.in * (p.power > 1 ? .6 : .42);
       P.setXYZ(i * 2, b.x, b.y, b.z); P.setXYZ(i * 2 + 1, p.t.x, p.t.y, p.t.z); K.setXYZW(i * 2, 1, .5, .22, 0); K.setXYZW(i * 2 + 1, 1, p.power > 1 ? .72 : .62, .32, a); });

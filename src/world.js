@@ -16,11 +16,12 @@ function kiln(scene, x, z, s, m) {
 }
 export function build(scene) {
   scene.fog = new T.Fog(0xf59a7c, 38, 185);
-  const sky = new T.Mesh(new T.SphereGeometry(300, 24, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: { low: { value: new T.Color() }, high: { value: new T.Color() }, disc: { value: new T.Color() }, to: { value: V(0, 1, 0) }, star: { value: 0 } },
+  const sky = new T.Mesh(new T.SphereGeometry(300, 24, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: { low: { value: new T.Color() }, high: { value: new T.Color() }, disc: { value: new T.Color() }, to: { value: V(0, 1, 0) }, star: { value: 0 }, time: uniforms.time },
     vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec3 p;uniform vec3 low,high,disc,to;uniform float star;void main(){vec3 d=normalize(p);float h=floor(clamp(d.y*1.6+.1,0.,1.)*9.)/9.;
+    fragmentShader: `varying vec3 p;uniform vec3 low,high,disc,to;uniform float star,time;float hs(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*4375.85);}float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1.,0.)),f.x),mix(hs(i+vec2(0.,1.)),hs(i+vec2(1.,1.)),f.x),f.y);}void main(){vec3 d=normalize(p);float h=floor(clamp(d.y*1.6+.1,0.,1.)*9.)/9.;
       vec3 c=mix(low,high,smoothstep(0.,.75,h));vec3 q=floor(d*150.);float n=fract(sin(dot(q,vec3(12.99,78.23,37.72)))*43758.5);c+=star*step(.9975,n)*smoothstep(.02,.35,d.y)*vec3(.75,.8,1.);
       float s=dot(d,to);c=mix(c,disc,step(mix(.985,.9925,star),s));
+      if(d.y>.03){vec2 w=d.xz/(d.y+.16);w=vec2(w.x*.55+time*.006,w.y*1.5);float k=ns(w)*.6+ns(w*2.3+7.)*.28+ns(w*5.1)*.12,a=smoothstep(.03,.12,d.y);vec3 lit=mix(low,disc,.3);c=mix(c,mix(c,lit,.42-star*.26),step(.6,k*a));c=mix(c,mix(c,lit,.4-star*.24),step(.69,k*a));}
       gl_FragColor=vec4(c,1.);}` }));
   scene.add(sky);
   const dome = new T.HemisphereLight(0xffc9a8, 0x4d4a8c, 1.5); scene.add(dome);
@@ -39,7 +40,12 @@ export function build(scene) {
     c.lerp(c2.set(0xc98468), smooth(clamp((2.3 - near) / 1.6)) * .75); c.toArray(cols, i * 3);
   }
   f.setAttribute('color', new T.BufferAttribute(cols, 3));
-  const ground = new T.Mesh(f, mat(0xffffff, { vertexColors: true })); ground.receiveShadow = true; scene.add(ground);
+  const sand = mat(0xffffff, { vertexColors: true }); // wind-combed ripples close by, and the shadows of clouds going over
+  sand.onBeforeCompile = s => { s.uniforms.time = uniforms.time; s.vertexShader = 'varying vec3 vW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;'); s.fragmentShader = 'varying vec3 vW;uniform float time;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      {vec2 p=vW.xz;float far=length(vViewPosition),cl=sin(p.x*.041+time*.045+sin(p.y*.037)*1.5)*sin(p.y*.053-time*.021+sin(p.x*.031+2.)*1.6);
+      float pat=sin(p.x*.17+1.)*sin(p.y*.14+sin(p.x*.09)*2.),rp=sin(p.y*4.2+p.x*1.7+sin(p.x*.9+p.y*.3)*1.3+sin(p.y*.4)*2.);
+      diffuseColor.rgb*=1.+.1*step(.72,rp)*step(.12,pat)*(1.-smoothstep(12.,24.,far));diffuseColor.rgb*=1.-.17*step(.34,cl)-.07*step(.27,cl);}`); };
+  const ground = new T.Mesh(f, sand); ground.receiveShadow = true; scene.add(ground);
 
   const brick = veil(mat(0xb04a4a), 1), pale = veil(mat(0xe9c7a0), 1);
   const home = kiln(scene, 0, -9, 1.25, pale);
