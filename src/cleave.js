@@ -12,22 +12,40 @@ export const props = [];
 export const RAW = { wood: mat(0xf0c795), clay: mat(0xe58a5c), ember: mat(0xff9a4a, { emissive: 0xc24a12, emissiveIntensity: .8 }), flesh: mat(0xf0705c) };
 const caps = new Set(Object.values(RAW)); caps.forEach(m => veil(m, 1.1));
 
-/** Divide one mesh by the plane through P with normal N into sides[0], in front, and sides[1], behind. Pieces are in world space. */
+/* A piece is { p, n, m, runs }: corners, normals and a material, in world space. One piece may hold several closed shells; `runs` says where each ends,
+   because every shell has to be closed on its own. */
+let W = new Float32Array(9000), M = new Float32Array(9000), D = new Float32Array(3000);
+/** Divide one mesh by the plane through P with normal N into sides[0], in front, and sides[1], behind. */
 function part(o, P, N, cap, sides) {
-  const u = V(1, 0, 0); if (Math.abs(N.x) > .8) u.set(0, 0, 1); u.cross(N).normalize(); const w = N.clone().cross(u), nm = new T.Matrix3().getNormalMatrix(o.matrixWorld);
-  if (o.userData.whole) { const c = new T.Box3().setFromObject(o).getCenter(V()); sides[c.sub(P).dot(N) > 0 ? 0 : 1].push({ whole: o }); return; }
-  const g = o.geometry, A = g.attributes.position, B = g.attributes.normal, ix = g.index, n = ix ? ix.count : A.count, out = [{ p: [], n: [] }, { p: [], n: [] }], rim = [];
-  const put = (s, ...vs) => vs.forEach(v => { out[s].p.push(v.p.x, v.p.y, v.p.z); out[s].n.push(v.n.x, v.n.y, v.n.z); }), mid = (a, b) => { const t = a.d / (a.d - b.d); return { p: a.p.clone().lerp(b.p, t), n: a.n.clone().lerp(b.n, t).normalize() }; };
-  for (let i = 0; i < n; i += 3) {
-    const v = [0, 1, 2].map(j => { const k = ix ? ix.getX(i + j) : i + j, p = V().fromBufferAttribute(A, k).applyMatrix4(o.matrixWorld); return { p, n: V().fromBufferAttribute(B, k).applyMatrix3(nm).normalize(), d: p.clone().sub(P).dot(N) }; }), s = v.map(a => a.d > 0 ? 0 : 1);
-    if (s[0] === s[1] && s[1] === s[2]) { put(s[0], ...v); continue; }
-    const l = s[0] === s[1] ? 2 : s[0] === s[2] ? 1 : 0, a = v[l], b = v[(l + 1) % 3], c = v[(l + 2) % 3], ab = mid(a, b), ac = mid(a, c); // one corner stands alone on its side
-    put(s[l], a, ab, ac); put(1 - s[l], ab, b, c, ab, c, ac); rim.push(ab.p, ac.p);
+  const g = o.geometry, A = g.attributes.position.array, B = g.attributes.normal.array, ix = g.index?.array, all = A.length / 3, e = o.matrixWorld.elements, f = new T.Matrix3().getNormalMatrix(o.matrixWorld).elements, pd = P.dot(N); let some = 0;
+  if (D.length < all) { W = new Float32Array(all * 3); M = new Float32Array(all * 3); D = new Float32Array(all); }
+  for (let i = 0, j = 0; i < all; i++, j += 3) {
+    const x = A[j], y = A[j + 1], z = A[j + 2], X = W[j] = e[0] * x + e[4] * y + e[8] * z + e[12], Y = W[j + 1] = e[1] * x + e[5] * y + e[9] * z + e[13], Z = W[j + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+    const a = B[j], b = B[j + 1], c = B[j + 2], nx = f[0] * a + f[3] * b + f[6] * c, ny = f[1] * a + f[4] * b + f[7] * c, nz = f[2] * a + f[5] * b + f[8] * c, l = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1); M[j] = nx * l; M[j + 1] = ny * l; M[j + 2] = nz * l;
+    if ((D[i] = X * N.x + Y * N.y + Z * N.z - pd) > 0) some++;
   }
-  out.forEach((k, s) => k.p.length && sides[s].push({ ...k, m: o.material }));
-  if (rim.length > 5 && !caps.has(o.material)) { // the freshly cut face. (An older cut face is flat, and needs none)
-    const f = [[], []]; for (const [a, b, c] of fill(rim, u, w)) { f[1].push(...a.toArray(), ...b.toArray(), ...c.toArray()); f[0].push(...a.toArray(), ...c.toArray(), ...b.toArray()); }
-    if (f[0].length) f.forEach((p, s) => { const d = N.clone().multiplyScalar(s ? 1 : -1), k = []; for (let i = 0; i < p.length; i += 3) k.push(d.x, d.y, d.z); sides[s].push({ p, n: k, m: cap }); });
+  const n = ix ? ix.length : all, runs = g.userData.runs ?? [n];
+  if (!some || some === all) { // the blade never touched it
+    let p, q; if (ix) { p = new Float32Array(n * 3); q = new Float32Array(n * 3); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { p[i * 3 + k] = W[ix[i] * 3 + k]; q[i * 3 + k] = M[ix[i] * 3 + k]; } } else { p = W.slice(0, n * 3); q = M.slice(0, n * 3); }
+    sides[some ? 0 : 1].push({ p, n: q, m: o.material, runs }); return;
+  }
+  const u = V(1, 0, 0); if (Math.abs(N.x) > .8) u.set(0, 0, 1); u.cross(N).normalize(); const w = N.clone().cross(u);
+  for (let r = 0, i = 0; r < runs.length; r++) {
+    const out = [{ p: [], n: [] }, { p: [], n: [] }], rim = [];
+    const put = (k, v) => { v *= 3; k.p.push(W[v], W[v + 1], W[v + 2]); k.n.push(M[v], M[v + 1], M[v + 2]); };
+    const mid = (a, b) => { const t = D[a] / (D[a] - D[b]), s = 1 - t; a *= 3; b *= 3; const x = M[a] * s + M[b] * t, y = M[a + 1] * s + M[b + 1] * t, z = M[a + 2] * s + M[b + 2] * t, l = 1 / (Math.sqrt(x * x + y * y + z * z) || 1); return [W[a] * s + W[b] * t, W[a + 1] * s + W[b + 1] * t, W[a + 2] * s + W[b + 2] * t, x * l, y * l, z * l]; };
+    const set = (k, v) => { k.p.push(v[0], v[1], v[2]); k.n.push(v[3], v[4], v[5]); };
+    for (; i < runs[r]; i += 3) {
+      const v = ix ? [ix[i], ix[i + 1], ix[i + 2]] : [i, i + 1, i + 2], s0 = D[v[0]] > 0 ? 0 : 1, s1 = D[v[1]] > 0 ? 0 : 1, s2 = D[v[2]] > 0 ? 0 : 1;
+      if (s0 === s1 && s1 === s2) { const k = out[s0]; put(k, v[0]); put(k, v[1]); put(k, v[2]); continue; }
+      const l = s0 === s1 ? 2 : s0 === s2 ? 1 : 0, a = v[l], b = v[(l + 1) % 3], c = v[(l + 2) % 3], ab = mid(a, b), ac = mid(a, c), k = out[D[a] > 0 ? 0 : 1], j = out[D[a] > 0 ? 1 : 0]; // one corner stands alone on its side
+      put(k, a); set(k, ab); set(k, ac); set(j, ab); put(j, b); put(j, c); set(j, ab); put(j, c); set(j, ac); rim.push(V(ab[0], ab[1], ab[2]), V(ac[0], ac[1], ac[2]));
+    }
+    out.forEach((k, s) => k.p.length && sides[s].push({ ...k, m: o.material }));
+    if (rim.length > 5 && !caps.has(o.material)) { // the freshly cut face. (An older cut face is flat, and needs none)
+      const t = [[], []]; for (const [a, b, c] of fill(rim, u, w)) { t[1].push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z); t[0].push(a.x, a.y, a.z, c.x, c.y, c.z, b.x, b.y, b.z); }
+      if (t[0].length) t.forEach((p, s) => { const d = s ? 1 : -1, k = []; for (let i = 0; i < p.length; i += 3) k.push(N.x * d, N.y * d, N.z * d); sides[s].push({ p, n: k, m: cap }); });
+    }
   }
 }
 /** Join the edges of a cut into outlines, find which are holes in which, and fill them with triangles that face along u x w. */
@@ -60,18 +78,23 @@ export function trim(parts, P, N, cap, all = []) {
   }
   if (all.length) { off.push(...entire(all)); hide.push(...shown(all)); } hide.forEach(o => o.visible = false); return off;
 }
-/** Make one object out of pieces, turning about O. */
+/* The furthest corner each way. A thing can only ever touch the ground with one of these, so they are all that need watching. */
+const WAYS = []; for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) for (const z of [-1, 0, 1]) if (x || y || z) WAYS.push([x, y, z]);
+/** Make one object out of pieces, turning about O: a single mesh for each material, so that a heap of rubble costs little to draw. */
 function solidify(pieces, O) {
-  const g = new T.Group(), pts = [], box = new T.Box3(), v = V(); g.position.copy(O); g.userData.own = [];
-  for (const k of pieces) {
-    if (k.whole) { const o = new T.Mesh(k.whole.geometry, k.whole.material); k.whole.matrixWorld.decompose(o.position, o.quaternion, o.scale); o.position.sub(O); o.castShadow = true; o.userData.whole = true; g.add(o); continue; }
-    for (let i = 0; i < k.p.length; i += 3) { k.p[i] -= O.x; k.p[i + 1] -= O.y; k.p[i + 2] -= O.z; box.expandByPoint(v.set(k.p[i], k.p[i + 1], k.p[i + 2])); }
-    const b = new T.BufferGeometry(); b.setAttribute('position', new T.Float32BufferAttribute(k.p, 3)); b.setAttribute('normal', new T.Float32BufferAttribute(k.n, 3)); const o = new T.Mesh(b, k.m); o.castShadow = o.receiveShadow = true; g.add(o); g.userData.own.push(b);
-    const step = Math.max(1, Math.floor(k.p.length / 3 / 14)) * 3; for (let i = 0; i < k.p.length; i += step) pts.push(V(k.p[i], k.p[i + 1], k.p[i + 2]));
+  const g = new T.Group(), by = new Map(), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], best = WAYS.map(() => -1e9), far = WAYS.map(() => null); g.position.copy(O); g.userData.own = [];
+  for (const k of pieces) { if (!by.has(k.m)) by.set(k.m, []); by.get(k.m).push(k); }
+  for (const [m, l] of by) {
+    const n = l.reduce((a, k) => a + k.p.length, 0), p = new Float32Array(n), q = new Float32Array(n), runs = []; let at = 0;
+    for (const k of l) { p.set(k.p, at); q.set(k.n, at); for (const r of k.runs ?? [k.p.length / 3]) runs.push(at / 3 + r); at += k.p.length; }
+    for (let i = 0; i < n; i += 3) { const x = p[i] -= O.x, y = p[i + 1] -= O.y, z = p[i + 2] -= O.z; if (x < lo[0]) lo[0] = x; if (x > hi[0]) hi[0] = x; if (y < lo[1]) lo[1] = y; if (y > hi[1]) hi[1] = y; if (z < lo[2]) lo[2] = z; if (z > hi[2]) hi[2] = z;
+      for (let j = 0; j < 26; j++) { const w = WAYS[j], d = w[0] * x + w[1] * y + w[2] * z; if (d > best[j]) { best[j] = d; far[j] = [x, y, z]; } } }
+    const b = new T.BufferGeometry(); b.setAttribute('position', new T.BufferAttribute(p, 3)); b.setAttribute('normal', new T.BufferAttribute(q, 3)); b.userData.runs = runs; const o = new T.Mesh(b, m); o.receiveShadow = true; g.add(o); g.userData.own.push(b);
   }
-  const size = box.getSize(V()); return { g, pts, box, size, r: size.length() / 2, bulk: size.x * size.y * size.z * .55 };
+  const box = new T.Box3(V(...lo), V(...hi)), size = box.getSize(V()), r = size.length() / 2, seen = new Set(), pts = []; for (const a of far) if (a) { const k = a.join(); if (!seen.has(k)) { seen.add(k); pts.push(V(...a)); } }
+  for (const o of g.children) o.castShadow = r > .3; return { g, pts, box, size, r, bulk: size.x * size.y * size.z * .55 };
 }
-const centre = pieces => { const b = new T.Box3(), v = V(); for (const k of pieces) if (k.p) for (let i = 0; i < k.p.length; i += 3) b.expandByPoint(v.set(k.p[i], k.p[i + 1], k.p[i + 2])); return b.isEmpty() ? null : b.getCenter(V()); };
+const centre = pieces => { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const { p } of pieces) for (let i = 0; i < p.length; i++) { const k = i % 3, x = p[i]; if (x < lo[k]) lo[k] = x; if (x > hi[k]) hi[k] = x; } return lo[0] > hi[0] ? null : V((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2); };
 const AXES = [V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)];
 
 export class Cleaver {
@@ -90,7 +113,7 @@ export class Cleaver {
   }
   /** Where the blade, from a to b, meets a loose piece, or null. A blade that passes just over something on the ground still finds it. */
   touch(b, a, t, low) {
-    const mid = b.box.getCenter(V()).applyQuaternion(b.g.quaternion).add(b.g.position); if (mid.distanceTo(a) > b.r + 4) return null; const inv = b.g.quaternion.clone().invert(), p = V();
+    if (b.g.position.distanceTo(a) > b.r * 2 + 4) return null; const mid = b.box.getCenter(V()).applyQuaternion(b.g.quaternion).add(b.g.position); if (mid.distanceTo(a) > b.r + 4) return null; const inv = b.g.quaternion.clone().invert(), p = V();
     for (const dy of low && b.hits | b.still ? [0, .35, .7, 1.05] : [0]) for (let i = 0; i <= 1; i += .1) { p.lerpVectors(a, t, i); p.y -= dy; p.sub(b.g.position).applyQuaternion(inv); if (b.box.distanceToPoint(p) < .14) return b.box.clampPoint(p, V()); } return null;
   }
   /** Cut a loose piece again. `at` is in the piece's own frame. */
@@ -103,16 +126,16 @@ export class Cleaver {
   }
   /** Break a loose piece up, n times over. */
   burst(b, n) { let l = [b]; for (let i = 0; i < n; i++) l = l.flatMap(o => { const s = o.size.toArray(), N = AXES[s.indexOf(Math.max(...s))].clone().add(V(rnd(-.4, .4), rnd(-.4, .4), rnd(-.4, .4))).normalize().applyQuaternion(o.g.quaternion); return this.again(o, o.box.getCenter(V()), N, V(rnd(-1, 1), 0, rnd(-1, 1)).normalize()); }); return l; }
-  /** The blade meets something that stands: tree, pillar, pole, boulder, arch or kiln. */
+  /** The blade meets something that stands: tree, pillar, pole, boulder, arch or kiln. Returns what has come loose. */
   cut(k, at, N, dir, now) {
     if (N.y < 0) N = N.clone().negate(); k.back = now + 40; k.first ??= { parts: k.parts, top: k.top, solidTop: k.solid.top, lid: k.solid.lid };
-    if (k.hard) { const P = V(k.x, (k.y + k.top) / 2, k.z); this.halves(k.parts, P, N, dir, k.cap, .8); this.vanish(k); return; }
+    if (k.hard) { const P = V(k.x, (k.y + k.top) / 2, k.z); const l = this.halves(k.parts, P, N, dir, k.cap, .8); this.vanish(k); return l; }
     const least = k.feet ? .985 : k.big ? .85 : .6; if (N.y < least) { N = V(N.x, 0, N.z).normalize().multiplyScalar(Math.sqrt(1 - least * least)); N.y = least; } // tall things are always cut across, however steep the stroke
     const y = clamp(at, k.y + .45, k.top - .3), P = V(k.x, y, k.z), [a, b] = slice(k.parts, P, N, k.cap), R = k.big ? wide(k.solid, y) : k.r; k.parts.forEach(o => k.first.parts.includes(o) ? o.visible = false : this.free(o));
     const low = solidify(b, V()); this.scene.add(low.g); k.parts = [low.g]; const tall = k.top - y; k.top = y; k.solid.top = y; if (k.big) k.solid.lid = R;
-    if (tall < 1.3) return this.toss(a, dir.clone().multiplyScalar(3.5).add(V(0, 2.5, 0)), V(dir.z, 0, -dir.x).multiplyScalar(3), k.cap);
+    if (tall < 1.3) return [this.toss(a, dir.clone().multiplyScalar(3.5).add(V(0, 2.5, 0)), V(dir.z, 0, -dir.x).multiplyScalar(3), k.cap)].filter(Boolean);
     if (k.fall) dir = k.fall.clone().multiplyScalar(k.fall.dot(dir) < 0 ? -1 : 1); // an arch can only go over flat
-    const o = solidify(a, P.clone().addScaledVector(dir, R * .8)); return this.add({ ...o, pts: o.pts.filter(p => p.y > .7), all: o.pts, cap: k.cap, axis: V(dir.z, 0, -dir.x), dir, a: 0, av: k.big ? .4 : .75, tall, big: k.big, t: 0, hits: 0 });
+    const o = solidify(a, P.clone().addScaledVector(dir, R * .8)); return [this.add({ ...o, pts: o.pts.filter(p => p.y > .7), all: o.pts, cap: k.cap, axis: V(dir.z, 0, -dir.x), dir, a: 0, av: k.big ? .4 : .75, tall, big: k.big, t: 0, hits: 0 })];
   }
   /** It is gone from where it stood, until it comes back. */
   vanish(k) { k.parts.forEach(o => k.first.parts.includes(o) ? o.visible = false : this.free(o)); k.parts = []; k.top = -99; k.solid.top = -99; }
@@ -124,7 +147,7 @@ export class Cleaver {
     b.held = true; b.still = false; b.axis = null; b.v = V(); b.w = V(); b.low = Math.min(...b.pts.map(p => V().copy(p).applyQuaternion(b.g.quaternion).y)); return b;
   }
   /** Let go of it. */
-  hurl(b, v, w, hard) { b.held = false; b.v = v; b.w = w; b.t = Math.min(b.t, .3); b.hits = 0; b.thrown = hard; }
+  hurl(b, v, w, hard) { b.held = false; b.v = v; b.w = w; b.t = Math.min(b.t, .3); b.hits = 0; b.thrown = hard; b.flung = false; }
   settle(b) { // big pieces that have come to rest are in the way, and can be stood on
     b.still = true; const s = b.size.toArray(), i = s.indexOf(Math.max(...s)), fat = [...s].sort((a, b) => a - b)[1]; if (fat < .75) return; let top = -99; const v = V(); for (const p of b.all ?? b.pts) top = Math.max(top, v.copy(p).applyQuaternion(b.g.quaternion).y + b.g.position.y);
     const c = b.box.getCenter(V()).applyQuaternion(b.g.quaternion).add(b.g.position), ax = AXES[i].clone().applyQuaternion(b.g.quaternion), n = Math.ceil(s[i] / fat); if (top - height(c.x, c.z) < .5) return; b.block = [];

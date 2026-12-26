@@ -26,13 +26,13 @@ export const RULES = {
    Where one cut ends the next begins, so a string is one unbroken path. */
 const UPRIGHT = -Math.PI / 2;
 /* THE STRING: click, click, click. A set order of five sharing one reach, arc and damage; the fifth is the finisher. */
-const LIGHT = { light: 1, live: [.34, .46], cancel: .6, dur: 1.05, dmg: 1.75, post: 1.75, stop: .1, push: 4, range: 2.3, arc: 1.25, lunge: [.2, .44, 1.7] };
+const LIGHT = { light: 1, live: [.34, .46], cancel: .6, dur: 1.05, dmg: 1.75, post: 1.75, stop: .05, push: 4, range: 2.3, arc: 1.25, lunge: [.2, .44, 1.7] };
 export const STRING = [
   { ...LIGHT, side: 1, cut: { from: -2.4, to: 2.2, tilt: -.32, a: .2, b: .7 } }, // right to left, falling a little
   { ...LIGHT, side: -1, cut: { from: 2.55, to: -2.2, tilt: -.5, a: .19, b: .7 } }, // back the same way, rising to the shoulder
   { ...LIGHT, side: 1, cut: { from: -2.55, to: 2.3, tilt: -.95, a: .2, b: .7 } }, // steeply down across the body
   { ...LIGHT, side: 1, cut: { from: 2.6, to: TAU + 1.9, tilt: -.1, a: .06, b: .7, spin: 1, sink: .1 } }, // and lets it carry on round, turning with it
-  { ...LIGHT, side: 0, thud: 1, last: 1, dmg: 3.5, post: 3.5, push: 9, stop: .18, live: [.47, .57], cancel: .92, dur: 1.45, lunge: [.3, .5, 1.7], cut: { from: 4.05, to: TAU + .5, tilt: UPRIGHT, a: .34, b: .51, drop: 1 } }, // up behind the back, over the head, into the ground
+  { ...LIGHT, side: 0, thud: 1, last: 1, dmg: 3.5, post: 3.5, push: 9, stop: .08, live: [.47, .57], cancel: .92, dur: 1.45, lunge: [.3, .5, 1.7], cut: { from: 4.05, to: TAU + .5, tilt: UPRIGHT, a: .34, b: .51, drop: 1 } }, // up behind the back, over the head, into the ground
 ];
 /* IN THE AIR the same click is a downswing, or a thrust when a direction is held. */
 const FLY = { ...LIGHT, air: 1, live: [.2, .32], cancel: .5, dur: .85 };
@@ -40,17 +40,20 @@ const AIR = {
   airDown: { ...FLY, side: 0, fall: .16, lunge: [.1, .28, 1.4], cut: { from: -2.2, to: .5, tilt: UPRIGHT, a: .12, b: .3, drop: 1 } },
   airThrust: { ...FLY, live: [.18, .27], cancel: .42, dur: .76, side: 0, hang: .29, push: 6, lunge: [.15, .32, 4.8], cut: { from: -.1, to: -.02, tilt: -.5, a: .16, b: .25, thrust: 1 } }, // gathers up, then one long line behind the point
 };
-/* HEAVIES: R plus a direction picks one. Longer to haul back, further to go round. */
-const HEAVY = { heavy: 1, dmg: 4.5, post: 4.5, stop: .18, push: 9, cancel: 1.02, dur: 1.5 };
+/* HEAVIES: R plus a direction picks one. Longer to haul back, further to go round.
+   `link` is when the next cut may begin, `sends` is where it throws what it cuts, `drift` is how fast he can walk while it goes round. */
+const HEAVY = { heavy: 1, dmg: 4.5, post: 4.5, stop: .09, push: 9, cancel: 1.02, dur: 1.5 };
 export const MOVES = {
-  leftH: { ...HEAVY, side: 1, live: [.46, .88], lunge: [.4, .85, 2.4], cut: { from: -2.9, to: TAU + 1.15, tilt: -.22, a: .34, b: 1, spin: 1, sink: .12 } }, // the great whirl: once and a half round
-  rightH: { ...HEAVY, side: -1, live: [.46, .88], lunge: [.4, .85, 2.4], cut: { from: 2.9, to: -TAU - 1.15, tilt: -.45, a: .34, b: 1, spin: -1, sink: .08 } }, // the other way, low then rising
-  thrustH: { ...HEAVY, side: 0, live: [.42, .62], cancel: .9, dur: 1.3, lunge: [.36, .58, 5.4], cut: { from: -.12, to: -.02, tilt: -.6, a: .36, b: .5, thrust: 1 } }, // drawn back to the hip, then everything behind the point
-  riseH: { ...HEAVY, side: 0, dmg: 3.8, post: 6, push: 2, cancel: .86, dur: 1.3, live: [.36, .62], lunge: [.28, .5, 1.2], jump: [.4, 9.5], cut: { from: -2.45, to: 2, tilt: 1.15, a: .26, b: .74 } }, // dragged up out of the ground, and he goes up with it
-  downH: { ...HEAVY, side: 0, dmg: 6, post: 6, stop: .22, cancel: 1.05, dur: 1.6, live: [.54, .7], hop: 2.2, hopAt: .2, slam: 3.4, land: .66, lunge: [.2, .62, 3.4], cut: { from: 3.75, to: TAU + .5, tilt: UPRIGHT, a: .46, b: .66, drop: 1 } }, // a leap with the whole sword overhead
+  leftH: { ...HEAVY, side: 1, link: .92, sends: 'out', drift: 2.4, live: [.46, .88], lunge: [.4, .85, 2.4], cut: { from: -2.9, to: TAU + 1.15, tilt: -.22, a: .34, b: 1, spin: 1, sink: .12 } }, // the great whirl: once and a half round
+  rightH: { ...HEAVY, side: -1, link: .92, sends: 'out', drift: 2.4, live: [.46, .88], lunge: [.4, .85, 2.4], cut: { from: 2.9, to: -TAU - 1.15, tilt: -.45, a: .34, b: 1, spin: -1, sink: .08 } }, // the other way, low then rising
+  thrustH: { ...HEAVY, side: 0, link: .7, sends: 'on', live: [.42, .62], cancel: .9, dur: 1.3, lunge: [.36, .58, 5.4], cut: { from: -.12, to: -.02, tilt: -.6, a: .36, b: .5, thrust: 1 } }, // drawn back to the hip, then everything behind the point
+  riseH: { ...HEAVY, side: 0, link: .7, sends: 'up', dmg: 3.8, post: 6, push: 2, cancel: .86, dur: 1.3, live: [.36, .62], lunge: [.28, .5, 1.2], jump: [.4, 9.5], cut: { from: -2.45, to: 2, tilt: 1.15, a: .26, b: .74 } }, // dragged up out of the ground, and he goes up with it
+  downH: { ...HEAVY, side: 0, link: .88, dmg: 6, post: 6, stop: .12, cancel: 1.05, dur: 1.6, live: [.54, .7], hop: 2.2, hopAt: .2, slam: 3.4, land: .66, lunge: [.2, .62, 3.4], cut: { from: 3.75, to: TAU + .5, tilt: UPRIGHT, a: .46, b: .66, drop: 1 } }, // a leap with the whole sword overhead
   plunge: { ...HEAVY, side: 0, dmg: 4, post: 4, dur: 1.05, live: [.1, .5], cancel: .7, dive: .24, slam: 2.6, lunge: [0, .24, .6], cut: { from: -2.2, to: .5, tilt: UPRIGHT, a: .1, b: .3, drop: 1 } },
-  dart: { side: 1, dur: .85, live: [.12, .34], cancel: .5, dmg: 3, post: 3, stop: .1, push: 1, ghost: 1, lunge: [.1, .34, 5], cut: { from: -2.3, to: 2, tilt: -.12, a: .1, b: .42, sink: .14 } }, // straight through and past
+  dart: { side: 1, dur: .85, live: [.12, .34], cancel: .5, dmg: 3, post: 3, stop: .05, push: 1, ghost: 1, lunge: [.1, .34, 5], cut: { from: -2.3, to: 2, tilt: -.12, a: .1, b: .42, sink: .14 } }, // straight through and past
 };
+/** The direction k of the way round from a to b, at an even pace. */
+const arc = (a, b, k) => { const w = Math.acos(clamp(a.dot(b), -1, 1)), s = Math.sin(w); return s < .01 ? a.clone().lerp(b, k).normalize() : a.clone().multiplyScalar(Math.sin((1 - k) * w) / s).addScaledVector(b, Math.sin(k * w) / s).normalize(); };
 /** How far through the swing the blade is. It starts reluctantly, whips through the middle and takes a long time to stop. A drop only gets faster. */
 const travel = (c, t) => { const u = clamp((t - c.a) / (c.b - c.a)); return c.drop ? u ** 2 : 1 - (1 - u ** 1.75) ** 2.5; };
 const P = { climb: [0, 0, 0, 0, 0, 0, 0, .35, 0, 0, 0], idle: [0, .05, 0, 0, .01, -.08, .08, 0, 0, 0, 0], ready: [0, -.04, 0, 0, .09, -.38, .38, .04, 0, 0, 0], run: [0, -.04, 0, 0, .02, 0, 0, .05, 0, 0, 0], sprint: [0, -.24, 0, 0, .05, -.12, .1, .24, 0, 0, 0], air: [0, .08, 0, 0, 0, -.18, .18, .02, 0, 0, 0], stand: [0, .07, 0, 0, 0, 0, 0, .03, 0, 0, 0], landed: [0, -.3, 0, 0, .5, .2, -.1, -.1, 0, 0, .05],
@@ -129,7 +132,7 @@ export class Hero {
       going up and over if the straight way would be through him; then round the circle. */
   blade(t) {
     const M = this.mv, c = M.cut, w = this.hw0 || smooth(clamp(t / Math.min(.24, c.a))), f = travel(c, t), sag = smooth(clamp((t - c.b) / .35)) * .28; if (t >= c.a) { const B = this.arcAt(lerp(c.from, c.to, f), c.tilt, w, sag, c.thrust ? lerp(-.42, .34, f) : 0); B.e.multiplyScalar(this.flat); return B; }
-    const k = smooth(clamp(t / c.a)), B = this.arcAt(c.from, c.tilt, w, 0, c.thrust ? -.42 * k : 0), far = clamp((.35 - this.d0.dot(B.d)) / 1.1), d = this.d0.clone().lerp(B.d, k).add(V(0, 1.25, .45).multiplyScalar(Math.sin(k * Math.PI) * far)); if (d.lengthSq() < .01) d.set(0, 1, 0); d.normalize();
+    const k = smooth(clamp(t / c.a)), B = this.arcAt(c.from, c.tilt, w, 0, c.thrust ? -.42 * k : 0), far = clamp((.35 - this.d0.dot(B.d)) / 1.1), mid = this.d0.clone().add(B.d).addScaledVector(V(0, .94, .34), far * 2.4).normalize(), d = arc(arc(this.d0, mid, k), arc(mid, B.d, k), k); // one curve, bent upwards, turned through evenly
     const e = this.e0.clone().lerp(B.e.multiplyScalar(this.flat), k); e.addScaledVector(d, -e.dot(d)); if (e.lengthSq() < .01) e.set(d.z, 0, -d.x); B.d = d; B.e = e.normalize(); B.th = lerp(this.th0, c.from, k); return B;
   }
   arcAt(th, ta, w, sag = 0, push = 0) { const s = Math.sin(th), c = Math.cos(th), d = V(s * Math.cos(ta), s * Math.sin(ta) - sag, c).normalize(), e = V(c * Math.cos(ta), c * Math.sin(ta), -s); e.addScaledVector(d, -e.dot(d)).normalize(); return { d, e, w, th, ta, push }; }
@@ -153,14 +156,19 @@ export class Hero {
   }
   start(id, target, yaw, g) {
     let m; if (id === 'string') { if (this.stepT <= 0) this.step = 0; m = STRING[this.step]; this.beat = this.step + 1; this.step = (this.step + 1) % STRING.length; this.stepT = m.cancel + .5; } else { m = MOVES[id] || AIR[id]; this.step = 0; this.beat = 0; }
-    Object.assign(this, { mv: m, state: 'swing', moveName: id, t: 0, hits: new Set(), cuts: new Set(), last: null, landed: false, leapt: false, reach: m.lunge[2], aim: yaw, boost: 1 });
-    if (target) { const dx = target.pos.x - this.pos.x, dz = target.pos.z - this.pos.z, d = Math.hypot(dx, dz); this.aim = Math.atan2(dx, dz); this.reach = m.ghost ? Math.min(d + target.r + 1.5, 7) : clamp(d - target.r - 1.05, -.1, m.lunge[2] * 1.5); }
+    Object.assign(this, { mv: m, state: 'swing', moveName: id, t: 0, hits: new Set(), cuts: new Set(), last: null, landed: false, leapt: false, reach: m.lunge[2], aim: yaw, boost: 1, prey: target, lap: false });
+    const run = up => up || m.ghost ? 0 : .8; this.mx = this.vel.x * run(m.air || m.dive); this.mz = this.vel.z * run(m.air || m.dive); /* he does not stop dead to swing: the run goes into the blow */ this.track(yaw);
     if (this.counter > 0) { this.boost = 2; this.counter = 0; }
     wrap(this.pose); this.thrown = false; g.sound('coil');
     // pick the blade up from exactly where it is
     const c = m.cut, near = this.hw > .4 && !c.thrust, q = this.sword.quaternion; this.d0 = V(0, 1, 0).applyQuaternion(q); this.e0 = V(1, 0, 0).applyQuaternion(q); this.flat = this.e0.dot(this.arcAt(c.from, c.tilt, 1).e) < 0 ? -1 : 1; // it has two edges, so it never needs turning over
-    if (this.drawn) this.so.copy(this.sword.position).sub(this.arms[1].S); this.hw0 = near ? 1 : 0; this.heft = 0; this.th0 = near ? this.th + Math.round((c.from - this.th) / TAU) * TAU : c.from * .3; this.lead = near ? -this.lead : 1; for (const l of this.legs) { l.a.copy(l.p); l.t = 1; l.set = false; }
+    if (this.drawn) { this.so.copy(this.sword.position).sub(this.arms[1].S); this.sd.copy(this.d0); this.se.copy(this.e0); } this.hw0 = near ? 1 : 0; this.quick = near && m.heavy ? 1 + .35 * clamp((this.d0.dot(this.arcAt(c.from, c.tilt, 1).d) + .4) / .8) : 1; /* the blade is up already, so it takes less hauling, unless it has to come right round */ this.heft = 0; this.th0 = near ? this.th + Math.round((c.from - this.th) / TAU) * TAU : c.from * .3; this.lead = near ? -this.lead : 1; for (const l of this.legs) { l.a.copy(l.p); l.t = 1; l.set = false; }
     this.gap = [...this.pose]; const p0 = this.follow(0); this.gap = this.pose.map((v, i) => v - p0[i]);
+  }
+  /** Keep the blow pointed at what it is meant for, and long enough to get there. */
+  track(yaw) {
+    const m = this.mv, g = this.prey; if (!g || g.state === 'dead') { this.aim = yaw; return; } const dx = g.pos.x - this.pos.x, dz = g.pos.z - this.pos.z, d = Math.hypot(dx, dz); this.aim = Math.atan2(dx, dz); if (this.t > m.lunge[0]) return;
+    const run = Math.max(0, (this.mx * dx + this.mz * dz) / (d || 1)) / 6; this.reach = m.ghost ? Math.min(d + g.r + 1.5, 7) : clamp(d - g.r - 1.05 - run, -.1, m.lunge[2] * 1.5);
   }
   poseAt(t) { if (this.mv.dive && this.y > 0) t = Math.min(t, this.mv.dive); const k = 1 - smooth(clamp(t / .2)); return this.follow(t).map((v, i) => v + this.gap[i] * k); }
   update(dt, inp, g) {
@@ -169,10 +177,12 @@ export class Hero {
     if (this.calm > RULES.postureWait && (st === 'guard' || (st === 'move' && !inp.sprint))) this.post = Math.max(0, this.post - dt * RULES.postureRate * (st === 'guard' ? RULES.guardRate : 1) * RULES.byHealth[clamp(Math.ceil(this.hp / this.max * 4) - 1, 0, 3)]);
     if (this.calm > 5 && this.hp > 0 && this.hp < this.max && (this.calm - 5) % 1.2 < dt) { this.hp++; g.ui(); }
     for (const k of ['jump', 'dodge', 'parry']) if (inp[k]) this.buffer = [k, .16];
-    if (inp.slash || (inp.held && st === 'swing' && m.light && this.t > m.live[1] && !this.buffer)) this.buffer = ['slash', .34, 'string']; if (inp.heavy) this.buffer = ['slash', .34, inp.heavy];
+    const kept = this.buffer?.[2] && this.buffer[2] !== 'string' && st === 'swing'; // a heavy asked for in the middle of a swing is remembered until the swing is done
+    if (inp.heavy && inp.swap && st === 'swing' && m.heavy && this.t < .16 && !up && MOVES[inp.heavy]) { const b = this.boost; this.start(inp.heavy, g.nearest(6.5), inp.yaw, g); this.boost = b; return this.update(0, { ...inp, heavy: null, swap: null }, g); }
+    if ((inp.slash && !kept) || (inp.held && st === 'swing' && m.light && this.t > m.live[1] && !this.buffer)) this.buffer = ['slash', st === 'swing' && m.heavy ? 1.1 : .34, 'string']; if (inp.heavy) this.buffer = ['slash', st === 'swing' ? 1.3 : .34, inp.heavy];
     if (this.buffer && (this.buffer[1] -= dt) < 0) this.buffer = null;
     const windup = st === 'swing' && this.t < m.live[0], after = st === 'swing' && this.t > m.live[1] && !(m.dive && up);
-    const free = st === 'move' || (st === 'swing' && this.t > m.cancel && !(m.dive && up)) || (st === 'guard' && this.t > .1) || (st === 'roll' && this.t > RULES.dodge * .8) || st === 'slide' || st === 'climb';
+    const free = st === 'move' || (st === 'swing' && this.t > (this.buffer?.[0] !== 'slash' ? m.cancel : m.light && !m.last && kept ? m.live[1] + .05 : m.link ?? m.cancel) && !(m.dive && up)) || (st === 'guard' && this.t > .1) || (st === 'roll' && this.t > RULES.dodge * .8) || st === 'slide' || st === 'climb';
     if (this.buffer) {
       const [k, , pick] = this.buffer; let used = true;
       if (k === 'slash' && st === 'climb' && (this.hold.golem || this.hold.titan)) { if (this.stab <= 0) { this.stab = .46; this.driven = false; g.sound('coil'); } else used = false; } // up here he does not swing: he drives it in
@@ -215,15 +225,16 @@ export class Hero {
       else if (h > top - .72 && this.go.x > .2) { this.state = 'move'; this.grip = .5; this.vault = .5; this.vy = 7.2; this.go.x = 3.6; this.vel.set(-this.wall.x * 3.6, 0, -this.wall.z * 3.6); g.sound('jump'); } // over the lip
       else if (this.y === 0 && rise <= 0) { this.state = 'move'; this.grip = .2; this.go.x = 0; }
     } else if (this.state === 'swing') {
-      const M = this.mv, [a, b] = M.lunge, prev = this.t - dt; this.face += angDiff(this.face, this.aim) * (1 - Math.exp(-15 * dt));
+      const M = this.mv, [a, b] = M.lunge, more = this.t < M.cut.a ? dt * (this.quick - 1) : 0, prev = this.t - dt; this.t += more; if (this.t < M.live[0] && !M.air && !M.ghost) this.track(inp.yaw); this.face += angDiff(this.face, this.aim) * (1 - Math.exp(-15 * dt));
       const s = t => smooth(clamp((t - a) / (b - a))), step = (s(this.t) - s(prev)) * this.reach / Math.max(dt, 1e-4); this.vel.set(Math.sin(this.face) * step, 0, Math.cos(this.face) * step); if (M.light && moving) this.vel.addScaledVector(want, this.t < M.live[0] - .06 ? 1.6 : this.t < M.live[1] ? .8 : .5); // keep moving through the string
+      if (M.drift && moving && this.t > M.lunge[0]) this.vel.addScaledVector(want, M.drift); { const e = Math.exp(-6 * dt); this.vel.x += this.mx; this.vel.z += this.mz; this.mx *= e; this.mz *= e; } if (M.sends === 'out' && !this.lap && this.t > lerp(M.cut.a, M.cut.b, .45)) { this.lap = true; this.cuts = new Set(); } // the second time round it cuts again
       if (!this.thrown && this.t >= M.live[0] - .05) { this.thrown = true; g.heave(M, this); } // the moment the weight goes
       if (M.hop) this.y = Math.sin(clamp((this.t - M.hopAt) / (M.land - M.hopAt)) * Math.PI) * M.hop;
       if (M.jump && !this.leapt && this.t >= M.jump[0]) { this.leapt = true; this.vy = M.jump[1]; this.y = Math.max(this.y, .03); }
       if (M.dive) { if (this.t > .12 && this.y > 0) this.vy = -24; if (this.y > 0) this.t = Math.min(this.t, M.dive); } else if (M.fall) this.vy = this.t < M.fall ? Math.max(this.vy * Math.exp(-14 * dt), .2) : up ? Math.min(this.vy, -17) : this.vy;
       else if (M.hang) { if (up && this.t < M.hang) this.vy = 25 * dt; } else if (up && !M.jump) this.vy = Math.max(this.vy, -1.5);
-      for (let i = 1; i <= 5; i++) { // sample between frames, so a fast edge never skips past a body
-        const t = prev + dt * i / 5; if (t < M.live[0] - .06 || t > M.live[1] + .1) continue; const tb = this.mv.dive && this.y > 0 ? Math.min(t, this.mv.dive) : t; this.rig(this.poseAt(t), 0, 0, this.blade(tb)); this.sword.updateWorldMatrix(true, false); const base = V(0, .3, 0).applyMatrix4(this.sword.matrixWorld), tip = V(0, 2, 0).applyMatrix4(this.sword.matrixWorld); g.edge(base, tip, this.last, M, this, t >= M.live[0] - .05 && t <= M.live[1] + .05); this.last = tip;
+      for (let i = 1; i <= 3; i++) { // sample between frames, so a fast edge never skips past a body
+        const t = prev + (this.t - prev) * i / 3; if (t < M.live[0] - .06 || t > M.live[1] + .1) continue; const tb = this.mv.dive && this.y > 0 ? Math.min(t, this.mv.dive) : t; this.rig(this.poseAt(t), 0, 0, this.blade(tb)); this.sword.updateWorldMatrix(true, false); const base = V(0, .3, 0).applyMatrix4(this.sword.matrixWorld), tip = V(0, 2, 0).applyMatrix4(this.sword.matrixWorld); g.edge(base, tip, this.last, M, this, t >= M.live[0] - .05 && t <= M.live[1] + .05); this.last = tip;
         g.trail(base, tip, this.boost > 1 ? 2 : 1); if (!M.light && t >= M.live[0] && t <= M.live[1]) g.cut(base, tip, M, this); }
       if (M.light && this.t >= M.live[0] && prev <= M.live[1]) { g.arc(M, this); if (!this.landed) { this.landed = true; if (M.thud) g.dust(this.pos, 7); if (M.thud) { g.thud(this.pos); g.scar(this, 1.1, 1.5); } } }
       if (M.hop && !this.landed && this.t >= M.land) { this.landed = true; g.land(this, M); }

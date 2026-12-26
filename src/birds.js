@@ -34,7 +34,7 @@ class Bird {
   arrive(near) { const a = rnd(6.28); this.pos.set(near.x + Math.sin(a) * 50, 0, near.z + Math.cos(a) * 50); this.pos.y = height(this.pos.x, this.pos.z) + rnd(5, 9); this.vel.set(-Math.sin(a), 0, -Math.cos(a)).multiplyScalar(8); this.down = false; this.gone = 0; this.g.visible = true; }
   startle(from, hard = 1) { const d = this.pos.clone().sub(from).setY(0).normalize(); if (this.down) { this.down = false; this.effort = 1.5; this.vel.set(d.x * 4.5 + rnd(-1.5, 1.5), rnd(4.5, 6), d.z * 4.5 + rnd(-1.5, 1.5)); } else this.vel.addScaledVector(d, 4 * hard).add(V(0, 2.5 * hard, 0)); this.scare = rnd(.6, 1.1); }
   fly(dt, goal, speed) {
-    const p = this.pos, v = this.vel, to = goal.clone().sub(p), d = to.length() || 1, ground = Math.max(roof(p.x, p.z), roof(p.x + v.x * .5, p.z + v.z * .5), roof(p.x + v.x, p.z + v.z));
+    const p = this.pos, v = this.vel, to = goal.clone().sub(p), d = to.length() || 1, ground = this.under = (this.beats = (this.beats ?? this.i) + 1) % 4 && this.under !== undefined ? this.under : Math.max(roof(p.x, p.z), roof(p.x + v.x * .5, p.z + v.z * .5), roof(p.x + v.x, p.z + v.z)); // looking down every fourth beat is enough
     this.scare -= dt; if (this.scare < 0) { to.multiplyScalar(Math.min(speed * 1.5, speed * .55 + d * .8) / d); const k = 1 - Math.exp(-2.6 * dt); v.x += (to.x - v.x) * k; v.z += (to.z - v.z) * k; v.y += (clamp(to.y, -4, 4) - v.y) * k; } else v.y = damp(v.y, 2.5, 1.5, dt);
     if (!this.landing && p.y < ground + 1.1) v.y = damp(v.y, 6, 7, dt); // over whatever is coming, in good time
     p.addScaledVector(v, dt); p.y = Math.max(p.y, height(p.x, p.z) + .2);

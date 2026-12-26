@@ -4,9 +4,9 @@ import { floor } from './land.js';
 class Pool {
   constructor(scene, geo, m, n, grav, bounce) { this.n = n; this.i = 0; this.grav = grav; this.bounce = bounce; this.m = new T.InstancedMesh(facet(geo), m, n); this.m.frustumCulled = false; this.o = new T.Object3D(); this.c = new T.Color(); scene.add(this.m);
     this.a = Array.from({ length: n }, () => ({ p: V(), v: V(), r: V(), t: 0, d: 1, s: 0 })); for (let i = 0; i < n; i++) this.m.setColorAt(i, this.c.set(0xffffff)); }
-  add(p, v, s, d, col) { const i = this.i = (this.i + 1) % this.n, a = this.a[i]; a.p.copy(p); a.v.copy(v); a.s = s; a.t = 0; a.d = d; a.r.set(rnd(6), rnd(6), rnd(6)); this.m.setColorAt(i, this.c.set(col)); this.m.instanceColor.needsUpdate = true; }
-  update(dt) { this.a.forEach((a, i) => { a.t += dt; const k = a.t / a.d; if (k < 1) { a.v.y -= this.grav * dt; a.p.addScaledVector(a.v, dt); if (this.bounce) { const f = floor(a.p.x, a.p.z, a.p.y + .3) + .05; if (a.p.y < f) { a.p.y = f; a.v.y *= -.4; a.v.x *= .6; a.v.z *= .6; } } else a.v.multiplyScalar(Math.exp(-3 * dt)); }
-    this.o.position.copy(a.p); this.o.rotation.set(a.r.x + a.t * 5, a.r.y, a.r.z + a.t * 4); this.o.scale.setScalar(k < 1 ? a.s * (1 - k * k) : 0); this.o.updateMatrix(); this.m.setMatrixAt(i, this.o.matrix); }); this.m.instanceMatrix.needsUpdate = true; }
+  add(p, v, s, d, col) { const i = this.i = (this.i + 1) % this.n, a = this.a[i]; a.p.copy(p); a.v.copy(v); a.s = s; a.t = 0; a.out = false; a.d = d; a.r.set(rnd(6), rnd(6), rnd(6)); this.m.setColorAt(i, this.c.set(col)); this.m.instanceColor.needsUpdate = true; }
+  update(dt) { let any = false; this.a.forEach((a, i) => { if (a.out) return; any = true; a.t += dt; const k = a.t / a.d; a.out = k >= 1; if (k < 1) { a.v.y -= this.grav * dt; a.p.addScaledVector(a.v, dt); if (this.bounce) { const f = floor(a.p.x, a.p.z, a.p.y + .3) + .05; if (a.p.y < f) { a.p.y = f; a.v.y *= -.4; a.v.x *= .6; a.v.z *= .6; } } else a.v.multiplyScalar(Math.exp(-3 * dt)); }
+    this.o.position.copy(a.p); this.o.rotation.set(a.r.x + a.t * 5, a.r.y, a.r.z + a.t * 4); this.o.scale.setScalar(k < 1 ? a.s * (1 - k * k) : 0); this.o.updateMatrix(); this.m.setMatrixAt(i, this.o.matrix); }); if (any) this.m.instanceMatrix.needsUpdate = true; }
 }
 const N = 160, LIFE = .15, MARKS = 260;
 export class FX {

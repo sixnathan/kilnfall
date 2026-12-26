@@ -45,8 +45,9 @@ export function collide(p, r, y = p.y) {
 }
 /** How much of the way from a to b is clear of anything big, for the camera. `also` are more round things: { pos, r, tall }. */
 export function sight(a, b, also = []) {
+  const l = Math.hypot(b.x - a.x, b.z - a.z), big = solids.filter(s => s.r > 1.5 && !s.titan && !s.loose && Math.hypot(s.x - a.x, s.z - a.z) < l + s.r + 1);
   for (let i = 1; i <= 48; i++) { const t = i / 48, x = lerp(a.x, b.x, t), y = lerp(a.y, b.y, t), z = lerp(a.z, b.z, t);
-    for (const s of solids) if (s.r > 1.5 && !s.titan && !s.loose && y < (s.top ?? 99) + .1 && Math.hypot(x - s.x, z - s.z) < wide(s, y) + .35) return (i - 1) / 48;
+    for (const s of big) if (y < (s.top ?? 99) + .1 && Math.hypot(x - s.x, z - s.z) < wide(s, y) + .35) return (i - 1) / 48;
     for (const g of also) if (y < g.pos.y + g.tall && Math.hypot(x - g.pos.x, z - g.pos.z) < g.r + .35) return (i - 1) / 48; }
   return 1;
 }

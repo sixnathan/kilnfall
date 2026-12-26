@@ -21,6 +21,7 @@ export const KINDS = {
   tower: { hp: 24, hip: 1.1, ll: 1.35, sw: .78, sh: 2.2, sz: 0, up: 1.45, lo: 1.6, ky: 1.45, kz: 1.3, head: [2.62, 0], r: .85, far: 1.75, h: 1.45, mid: 1.3, pace: .85, fist: .82, prof: [[.6, 0], [.66, 1], [.74, 2]], near: ['chop', 'spin', 'sweep'], away: ['chop', 'hurl', 'spin'], col: 0x6f9a82, big: 0x3f62a0, band: C.scarf },
   brute: { hp: 30, hip: .5, ll: .62, sw: 1.32, sh: 1.35, sz: .25, up: 1.05, lo: 1.15, ky: 1, kz: 1.05, head: [1.12, .92], r: 1.15, far: 1.2, h: .92, mid: .95, pace: 1.1, fist: 1.42, prof: [[.8, 0], [1.2, .6], [1.3, 1.1], [.9, 1.7]], near: ['slam', 'quake', 'sweep'], away: ['leap', 'leap', 'rush'], col: 0x77628f, big: 0x54407a, band: C.apricot },
   beast: { hp: 28, hip: .78, ll: 1.05, sw: .85, sh: .6, sz: .95, up: .95, lo: 1.05, ky: .8, kz: 1.35, head: [.55, 1.2], r: 1.2, far: 1.3, h: .95, mid: .7, pace: 1.35, fist: .9, prof: [[1.1, 0], [1.25, .4], [1.05, .95], [.6, 1.4]], near: ['flurry', 'quake', 'flurry', 'sweep'], away: ['rush', 'hurl'], col: 0xb84a3c, big: 0x2f6b55, band: C.bone } };
+const DYED = new Map();
 export class Golem {
   constructor(scene, x, z, s = 1, kind = 'pot') {
     const K = this.K = KINDS[kind]; this.kind = kind; this.scene = scene; this.boss = s > 1.4; s *= SIZE; this.s = s; this.r = K.r * s; this.h = K.h; this.pos = V(x, height(x, z), z); this.face = Math.atan2(-x, -z); this.home = this.pos.clone();
@@ -89,7 +90,7 @@ export class Golem {
     all.sort((a, b) => a.d - b.d); if (!all.length) return; const [bits, P] = all[0].go(); this.dye(bits); this.maim = 1; this.wounds.push(this.body.worldToLocal(P.clone())); if (this.wounds.length > 4) this.wounds.shift(); this.maimed = this.arms.find(a => a.cut && W(this.g, a.S).distanceTo(P) < 1.6 * s) || null; g.sever(this, bits, P, out);
   }
   /** What has come off no longer changes with the golem it came from. */
-  dye(bits) { const m = new Map(); for (const k of bits) if (k.m && k.m !== RAW.ember) { if (!m.has(k.m)) { const c = k.m === this.glow ? RAW.ember : mat(k.m.color.getHex()); m.set(k.m, c); } k.m = m.get(k.m); } }
+  dye(bits) { const m = new Map(); for (const k of bits) if (k.m && k.m !== RAW.ember) { if (!m.has(k.m)) { const h = k.m.color.getHex(); if (k.m !== this.glow && !DYED.has(h)) DYED.set(h, mat(h)); m.set(k.m, k.m === this.glow ? RAW.ember : DYED.get(h)); } k.m = m.get(k.m); } }
   /** Every blow leaves an open cut in the clay, glowing from inside. */
   gash(from, m) {
     const a = Math.atan2(from.x - this.pos.x, from.z - this.pos.z) - this.face + rnd(-.45, .45), p = this.K.prof, y = rnd(p[1][1] * .8 + .1, p[p.length - 1][1] * .92 - this.short), i = Math.max(0, p.findIndex(q => q[1] >= y + this.short) - 1), r = lerp(p[i][0], p[i + 1][0], clamp((y + this.short - p[i][1]) / (p[i + 1][1] - p[i][1]))), o = mesh(new T.OctahedronGeometry(1), this.glow, Math.sin(a) * r, y, Math.cos(a) * r, this.body); o.scale.set(.3 + Math.min(.35, m.dmg * .07), .055, .07); o.rotation.set(0, a, m.side ? m.side * rnd(-.5, -.1) : Math.PI / 2 + rnd(-.2, .2), 'YXZ'); o.castShadow = false;
