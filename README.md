@@ -34,6 +34,8 @@ Then open http://localhost:5173. There is no build step and nothing to install: 
 | Camera | mouse, or arrow keys |
 | Wake the colossus | hit the hill in the west, or press T |
 | Sandbox | When the last golem falls, more get up out of the sand a few seconds later, and every third time it is a giant. G adds a golem, B adds a giant, H adds a husk or two, X clears them and keeps it quiet until you add another, P makes them stop or start fighting |
+| Picture | O stops the world and frees the mouse. Drag a box to save that piece as a PNG and copy it, or click for the whole picture. O or Esc leaves it |
+| ... with the computer's own keys | Cmd+Shift+4 (Win+Shift+S) stops the world and frees the mouse too. Click to go on |
 | Sound | M turns it off and on |
 
 On a phone, the left half of the screen is a stick (push it all the way to run) and dragging the right half turns the camera. Gamepads work too. Leaves, golems and kilns open a round window when they would hide the cat.
