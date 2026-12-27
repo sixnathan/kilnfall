@@ -132,7 +132,7 @@ More than eighty kinds and one more, and no two weapons are alike. Every slash t
 
 The last fifteen have parts that move by themselves, and some of their moves take all of him over: somersaults, cartwheels, back flips.
 
-**The Seam.** There is only one, and most visits there is none: about one in fifteen it stands somewhere far off, under a thin white line that goes straight up, and very seldom something drops it. It has a single blow, whatever you press. The colour goes out of everything, a line runs from one side of the world to the other, and then the two halves slip and all that stood in the way is in two. To try it, open the address with `#seam` at the end: it is then close to where you start.
+**The Seam.** There is only one, and most visits there is none: about one in fifteen it stands somewhere far off, under a thin white line that goes straight up, and very seldom something drops it. It is a winged greatsword nearly twice as long as his own, with a crack of night down the middle of the blade. It has a single blow, whatever you press. He lifts it, the colour goes out of everything, the blade opens and a second one of light comes out of it as long as a tower, and all of it comes down. The world opens from his feet to the horizon and up the sky, everything in the way is in two, and what lies about is drawn in. Then it narrows to a crack, and some seconds later the crack mends and is gone. To try it, open the address with `#seam` at the end: it is then close to where you start.
 
 Every one that is found has been rolled: from two thirds to nearly twice the usual length, narrow or broad, in one of eleven metals (bone and glass are light, gilt and black iron heavy), sometimes with somebody else's magic in it, one or two R moves from another kind, a string that begins from the other side, and something tied to it. Size and metal make its weight, and the weight makes its tempo, its damage, how far it throws them and whether it goes through a guard. They cannot be cut. Captains and brutes always leave one behind, others now and then.
 
@@ -200,6 +200,7 @@ Run `./stamp.sh`. It gives all the game's files one version, so that a browser n
 - `src/lands/`: one file for each land. `src/regions.js` is what they are built with, `src/ways.js` updrafts, bouncing and ropes.
 - `src/beasts/`: the creatures. `src/moves/`: every weapon's own moves, drawn key by key; `src/keys.js` turns them into motion.
 - `src/rift.js`: the Seam, and the crack it leaves.
+- `src/crumble.js`: whatever stands can come down. It lifts houses, rocks, posts and walls out of the melted scenery when the blade first meets them, and they grow back later.
 - `score` in `src/fx.js`: the music. `DAY` in `src/world.js`: the colours of the day. `tides` in `src/main.js`: when more golems come.
 - `LOSSES` and `Golem.lose` in `src/golem.js`: when golems lose parts, and which.
 - `Hero.hang` in `src/hero.js`: how the greatsword droops and drags. `scar` and `groove` in `src/fx.js`: the marks it leaves.

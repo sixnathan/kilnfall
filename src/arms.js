@@ -44,7 +44,10 @@ const torpedo = (far = 8, o = {}) => ({ ...H, side: 0, link: 1, dmg: 1.6, post: 
 /** Sitting on it. */
 const astride = (far = 10, o = {}) => pierce(far, { ghost: 1, dmg: 4.4, hop: .55, hopAt: .28, land: .98, lunge: [.3, .95, far], live: [.4, .9], cancel: 1.05, dur: 1.4, link: 1, act: (p, u) => { const k = Math.min(1, Math.max(0, Math.sin(Math.min(1, u / .72) * Math.PI)) * 1.8); p[4] += .22 * k; p[1] += (.3 - p[1]) * k; p[2] += Math.sin(u * 19) * .1 * k; p[5] *= 1 - k * .6; }, ...o });
 /** It drags him about: he only hangs on to it. */
-const tug = m => ({ ...m, act: (p, u, t) => { const k = Math.max(0, 1 - u * 1.3); p[2] += Math.sin(t * 27) * .13 * k; p[6] += Math.sin(t * 19) * .25 * k; p[4] += Math.abs(Math.sin(t * 14)) * .09 * k; } }), RIFT = { heavy: 1, light: 0, rift: 1, side: 0, dmg: 9, post: 9, stop: .1, push: 6, live: [.7, .84], cancel: 1.1, dur: 1.6, range: 3, arc: 1.4, lunge: [.5, .74, 1.1], sends: 'out', act: (p, u, t) => { const k = Math.min(1, t / .55) * (t < .66 ? 1 : 0); p[4] += .16 * k; p[1] -= .12 * k; }, cut: { from: 4.05, to: TAU + .5, tilt: UPRIGHT, a: .6, b: .78, drop: 1 } };
+const tug = m => ({ ...m, act: (p, u, t) => { const k = Math.max(0, 1 - u * 1.3); p[2] += Math.sin(t * 27) * .13 * k; p[6] += Math.sin(t * 19) * .25 * k; p[4] += Math.abs(Math.sin(t * 14)) * .09 * k; } }), /* the one blow: up over his head in both hands, a breath, and all of it comes down at once */
+  RIFT = { ...play({ name: 'the seam', rift: 1, hits: [[.5, .68]], dmg: 2, blade: [[.14, -34, 28], [.3, -8, 92], [.44, 0, 128], [.5, 0, 112], [.56, 0, 44], [.62, 0, -16], [.95, 0, -18], [1.2, -8, 6]],
+    hand: [[.14, -.16, .1, .1], [.3, 0, .74, -.02], [.46, 0, .86, -.16], [.56, 0, .5, .5], [.63, 0, -.3, .5], [.95, 0, -.3, .44], [1.2, 0, 0, .2]], one: [[.1, 1], [1.05, 1], [1.2, 0]], off: [[0, .05, -.24, .02]],
+    body: [[.14, { sink: .2, bow: 10, twist: -10 }], [.32, { sink: 0, rise: .1, bow: -18, twist: 0, nod: -14 }], [.47, { rise: .16, bow: -30, sink: 0 }], [.63, { rise: 0, sink: .36, bow: 32, nod: -6 }], [.95, { sink: .32, bow: 26 }], [1.2, { sink: 0, bow: 0, nod: 0 }]], go: [[.34, 0, 0], [.62, 1.6, 0]], hop: [[.32, 0], [.48, 1], [.62, 0]], land: .62 }, 0), stop: .1, crush: 1, push: 9 };
 
 /* len: from the grip to the point. slow, heavy: how much longer slashes and R moves take. gait: how fast he goes with it. crush: goes through a guard.
    dreg: what is left in it. moves: R with A, D, W, S and nothing held, in that order. */
@@ -149,7 +152,7 @@ const list = {
     moves: [reap(1, -.1, { ring: 1 }), reap(-1, -.1, { ring: 1 }), chain(poke(1, .5), poke(1, .5), pierce(3, { ring: 1 })), rise(8, { ring: 1 }), chain(fast(chop({ dmg: 2, slam: 2, ring: 1 }), .7), fast(chop({ dmg: 2, slam: 2, ring: 1 }), .7), chop({ slam: 3.6, ring: 1 }))] },
   mimic: { len: 1.95, slow: 1.08, heavy: 1.02, dmg: 1.35, push: .6, gait: 1.02, dreg: 'thirst', string: [tug(jab({ lunge: [.2, .42, 2.6], arc: 1 })), cut(1, -.6), tug(jab({ lunge: [.2, .42, 2.6], arc: 1 })), OVER],
     moves: [tug(chain(dash(1, 2.4), pierce(2.4))), tug(chain(dash(-1, 2.4), pierce(2.4))), tug(pierce(9, { dmg: 7 })), tug(somer(1, 4)), tug(chain(poke(2.4, .55, { dmg: 2.4 }), poke(2.4, .55, { dmg: 2.4 }), poke(2.4, .55, { dmg: 2.4 }), leap(2.4, 4, 3)))] },
-  seam: { len: 2.95, slow: 1, heavy: 1, dmg: 1, push: 1, gait: 1, rift: 1, string: [RIFT] },
+  seam: { len: 3.62, slow: 1, heavy: 1, dmg: 1, push: 1, gait: 1, rift: 1, string: [RIFT] },
   wheel: { len: 1.9, slow: 1.08, heavy: 1.02, dmg: 1.05, push: 1.2, gait: 1, dreg: 'ember', string: [cut(1, -.2), ROUND, cut(-1, -.6), OVER],
     moves: [cast(9, .6, { dmg: 4 }), cast(9, -.6, { dmg: 4 }), cast(15, 0, { dmg: 4.4 }), helix(9), chain(whirl(1, 1, -.1, { dmg: 3 }), cast(10, 0, { dmg: 4 }))] }, // off a cart that got too close to a kiln
 };
