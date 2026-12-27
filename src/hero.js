@@ -186,7 +186,7 @@ export class Hero {
     w.quaternion.premultiply(hq).premultiply(turn).premultiply(hq.invert()); this.tip = V(e[12], e[13], e[14]).addScaledVector(to, this.len); this.tip.y = f;
   }
   /** Where a blow is meant to go: where the player looks. With a thumb on a stick it is where he is walking, or facing; but a heavy uses the stick to say which heavy. */
-  point(inp, heavy) { return heavy || inp.aim === undefined ? inp.yaw : inp.aim; }
+  point(inp, heavy) { if (this.kit.rift && Math.hypot(inp.x, inp.z) > .3) return Math.atan2(inp.x, inp.z); /* he goes through the world the way he is told to */ return heavy || inp.aim === undefined ? inp.yaw : inp.aim; }
   start(id, yaw, g) {
     let m; if (id === 'string') { if (this.stepT <= 0) this.step = 0; const l = this.kit.string; this.step %= l.length; m = l[this.step]; this.beat = this.step + 1; this.step = (this.step + 1) % l.length; this.stepT = m.cancel + .5; } else { m = typeof id === 'object' ? id : this.kit.moves[id] || this.kit.air[id]; if (typeof id === 'object') id = this.moveName; this.step = 0; this.beat = 0; }
     this.cold = this.state !== 'swing'; if (this.cold) this.mark = this.pos.clone(); Object.assign(this, { mv: m, state: 'swing', moveName: id, t: 0, hits: new Set(), cuts: new Set(), last: null, landed: false, leapt: false, reach: m.lunge[2], aim: yaw, boost: 1, crowd: g.near, lap: false });
@@ -236,7 +236,7 @@ export class Hero {
         if (used) { if (moving && this.wallT !== 0) { const s = Math.max(4.6, Math.hypot(this.vel.x, this.vel.z)), w = Math.atan2(want.x, want.z); this.vel.x = Math.sin(w) * s; this.vel.z = Math.cos(w) * s; this.go.x = s; } // it pushes off the way it means to go
           this.state = 'move'; this.sqv = 5; g.sound('jump'); }
       }
-      else if (k === 'slash' && !this.away && (free || (st === 'roll' && this.t > .1))) { if (st === 'climb') this.grip = .4; const id = st === 'roll' || st === 'slide' ? 'dart' : up ? pick !== 'string' ? 'plunge' : moving && !this.thrust ? 'airThrust' : 'airDown' : pick; if (id === 'airThrust') { this.thrust = true; this.face = Math.atan2(want.x, want.z); } this.start(id, id === 'airThrust' ? this.face : this.point(inp, id !== 'string'), g); }
+      else if (k === 'slash' && !this.away && (free || (st === 'roll' && this.t > .1))) { if (st === 'climb') this.grip = .4; const id = this.kit.rift && pick === 'string' ? 'string' : st === 'roll' || st === 'slide' ? 'dart' : up ? pick !== 'string' ? 'plunge' : moving && !this.thrust ? 'airThrust' : 'airDown' : pick; if (id === 'airThrust') { this.thrust = true; this.face = Math.atan2(want.x, want.z); } this.start(id, id === 'airThrust' ? this.face : this.point(inp, id !== 'string'), g); }
       else used = false;
       if (used) this.buffer = null;
     }
@@ -282,7 +282,7 @@ export class Hero {
       if (M.dive) { if (this.t > .12 && this.y > 0) this.vy = -24; if (this.y > 0) this.t = Math.min(this.t, M.dive); } else if (M.fall) this.vy = this.t < M.fall ? Math.max(this.vy * Math.exp(-14 * dt), .2) : up ? Math.min(this.vy, -17) : this.vy;
       else if (M.hang) { if (up && this.t < M.hang) this.vy = 25 * dt; } else if (up && !M.jump) this.vy = Math.max(this.vy, -1.5);
       for (let i = 1; i <= 3; i++) { // sample between frames, so a fast edge never skips past a body
-        const t = prev + (this.t - prev) * i / 3; if (this.away || (M.keyed && !hot(M, t, .06)) || t < M.live[0] - .06 || t > M.live[1] + .1) continue; const tb = this.mv.dive && this.y > 0 ? Math.min(t, this.mv.dive) : t; this.rig(this.poseAt(t), 0, over, this.blade(tb)); this.sword.updateWorldMatrix(true, false); const base = V(0, this.kit.both ? -this.len * .8 : .3, 0).applyMatrix4(this.sword.matrixWorld), tip = V(0, this.len, 0).applyMatrix4(this.sword.matrixWorld); g.edge(base, tip, this.last, M, this, hot(M, t, .05)); this.last = tip; if (M.echo) g.echo(this, M, t, t >= M.live[0] && t <= M.live[1]);
+        const t = prev + (this.t - prev) * i / 3; if (this.away || M.rift || (M.keyed && !hot(M, t, .06)) || t < M.live[0] - .06 || t > M.live[1] + .1) continue; const tb = this.mv.dive && this.y > 0 ? Math.min(t, this.mv.dive) : t; this.rig(this.poseAt(t), 0, over, this.blade(tb)); this.sword.updateWorldMatrix(true, false); const base = V(0, this.kit.both ? -this.len * .8 : .3, 0).applyMatrix4(this.sword.matrixWorld), tip = V(0, this.len, 0).applyMatrix4(this.sword.matrixWorld); g.edge(base, tip, this.last, M, this, hot(M, t, .05)); this.last = tip; if (M.echo) g.echo(this, M, t, t >= M.live[0] && t <= M.live[1]);
         g.trail(base, tip, this.boost > 1 ? 2 : 1); if (!M.light && hot(M, t)) g.cut(base, tip, M, this); }
       if (M.light && this.t >= M.live[0] && prev <= M.live[1]) { g.arc(M, this); if (!this.landed) { this.landed = true; if (M.thud) g.dust(this.pos, 7); if (M.thud) { g.thud(this.pos); g.scar(this, 1.1, 1.5); } } }
       if (M.land && !this.landed && this.t >= M.land && !(up && !M.hop)) { this.landed = true; g.land(this, M); }
