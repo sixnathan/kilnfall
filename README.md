@@ -27,9 +27,7 @@ Then open http://localhost:5173. There is no build step and nothing to install: 
 | ... leap off | Space. R on the way down plunges |
 | Take another sword | E beside one that stands in the ground. His old one stays in its place |
 | Pick up, toss | E (a round-pot button on a phone, RB on a gamepad) takes the nearest pot or cut piece. E again tosses it up in front of you, to be cut out of the air; slash throws it. What is too heavy to lift has to be cut smaller |
-| Talk, trade, use | E beside a villager, a lever, a wheel or a bell-rope |
-| Take gear | E at something that turns on a low stone. He wears one thing on his back, one on his feet and one at his belt |
-| Belt item | V (left trigger on a gamepad; on a phone a button that appears when he wears one) |
+| Use | E beside a lever, a wheel or a bell-rope |
 | Back item | jump, and hold it in the air |
 | Camera | mouse, or arrow keys |
 | Wake the colossus | hit the hill in the west, or press T |
@@ -42,7 +40,7 @@ Leave him alone and he plants the sword and stands behind it, and in the end goe
 
 ## The world
 
-The kiln basin lies in the middle. Round it are eight lands, each with its own ground, people, village and at least eight things to do:
+The kiln basin lies in the middle. Round it are eight lands, each with its own ground, buildings and things to do:
 
 | where | |
 |---|---|
@@ -55,13 +53,7 @@ The kiln basin lies in the middle. Round it are eight lands, each with its own g
 | west | harvest town: a clock tower and a fair, with a wheel, a strength bell, a cannon and a boxer |
 | south-west | floating ruins: islands to climb, and a great orrery |
 
-Some of the people show what they would like in a bubble, and give something for it. Fourteen kinds of creature live out there, from glass jellyfish to a scarecrow that only moves when he looks away. Ring the great bell in the basin ten times.
-
-## Gear
-
-| back | feet | belt (V) |
-|---|---|---|
-| kettle, wings, balloon, parasol, beetle | springs, skates, lilies, geckos, feathers, boulders | hook, blink, bombs, vine, mole, hoops, trampoline, board, flute |
+Fourteen kinds of creature live out there, from glass jellyfish to a scarecrow that only moves when he looks away. Ring the great bell in the basin ten times.
 
 ## Husks
 
@@ -205,8 +197,8 @@ Run `./stamp.sh`. It gives all the game's files one version, so that a browser n
 - `SIZE` in `src/golem.js`: how big golems are.
 - `KINDS` in `src/golem.js`: the four builds, their shapes and which attacks they use. `G.split` in `src/main.js`: how each comes apart.
 - `src/colossus.js`: the colossus. `LANDS` and `TEAL` are when its blows land; `mark(...)` sets how much each weak place can take.
-- `src/lands/`: one file for each land. `src/regions.js` is what they are built with, `src/folk/` the people, `src/ways.js` updrafts, bouncing and ropes.
-- `src/beasts/`: the creatures. `src/gear/`: what he can wear. `src/moves/`: every weapon's own moves, drawn key by key; `src/keys.js` turns them into motion.
+- `src/lands/`: one file for each land. `src/regions.js` is what they are built with, `src/ways.js` updrafts, bouncing and ropes.
+- `src/beasts/`: the creatures. `src/moves/`: every weapon's own moves, drawn key by key; `src/keys.js` turns them into motion.
 - `src/rift.js`: the Seam, and the crack it leaves.
 - `score` in `src/fx.js`: the music. `DAY` in `src/world.js`: the colours of the day. `tides` in `src/main.js`: when more golems come.
 - `LOSSES` and `Golem.lose` in `src/golem.js`: when golems lose parts, and which.

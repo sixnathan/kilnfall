@@ -10,7 +10,7 @@ export const game = { G: null };
 
 /* The lands beyond the dunes are built here, each into a group of its own that is put out when it is far away. K is all a land gets to build with; its places are given
    from its own middle, in metres, and turned into places in the world here. */
-export const spots = { folk: [], packs: [], golems: [], beasts: [], gear: [], arms: [] };
+export const spots = { packs: [], golems: [], beasts: [], arms: [] };
 const cloths = new Map();
 export function raise(scene, uniforms, own) {
   const live = [];
@@ -55,8 +55,8 @@ export function raise(scene, uniforms, own) {
       use: (x, z, r, fn, h) => { const u = { x: X(x), z: Z(z), r, fn, ...(h !== undefined ? { y: y(x, z) + h } : {}) }; uses.push(u); return u; },
       /** Something that answers when it is struck: round, r wide, from `base` to `tall` above the ground. fn(dir, move, G). bell: true also rings like the great bell. */
       gong: (x, z, r, base, tall, fn, o = {}) => { const s = K.solid(x, z, r, tall, { base }); s.strike = fn; s.bell = !!o.bell; return s; },
-      /** The running game, once it runs (use it inside ticks and answers, not while building): G.hero, G.sound(name), G.dust(p, n), G.spark(p), G.puff(p), G.burst(p, n, colours), G.ringAt(p, r), G.quake(n), G.drop(p, { arm | gear }), G.beast(kind, x, z), G.golems, G.now, G.night, G.load. World places, not land ones. */
-      get game() { return game.G; }, X, Z, folk: o => { (l.folk ??= []).push(o); }, solids, decks, props,
+      /** The running game, once it runs (use it inside ticks and answers, not while building): G.hero, G.sound(name), G.dust(p, n), G.spark(p), G.puff(p), G.burst(p, n, colours), G.ringAt(p, r), G.quake(n), G.drop(p, { arm }), G.beast(kind, x, z), G.golems, G.now, G.night, G.load. World places, not land ones. */
+      get game() { return game.G; }, X, Z, solids, decks, props,
       /** Is there room for something of radius r? */
       free: (x, z, r) => Math.hypot(x, z) < l.r - 4 && !solids.some(s => Math.hypot(s.x - X(x), s.z - Z(z)) < s.r + r) && !waters.some(w => Math.hypot(w.x - X(x), w.z - Z(z)) < w.r + r),
       tick: f => ticks.push(f) };

@@ -1,5 +1,4 @@
 import { travel as ways } from './ways.js';
-import { steps, drawGear } from './gear/index.js';
 import { look, hot } from './keys.js';
 import * as T from 'three';
 import { V, C, mat, mesh, spring, stretch, clamp, lerp, smooth, damp, angDiff, elbow, rnd } from './util.js';
@@ -233,7 +232,7 @@ export class Hero {
       else if (k === 'jump' && (free || after)) { if (st === 'climb') this.wallT = .16; if (this.mount) { this.wallT = 0; this.state = 'move'; this.mount = false; this.grip = .7; this.vy = 10.5; this.y = Math.max(this.y, .1); this.air2 = true; const w = moving ? Math.atan2(want.x, want.z) : this.face; this.face = w; this.go.x = 7; this.vel.set(Math.sin(w) * 7, 0, Math.cos(w) * 7); this.sqv = 5; g.sound('jump'); g.dust(this.root.position, 5); this.buffer = null; } else
         if (this.wallT > 0 && up && !(this.wall.top - this.pos.y - this.y < 2 && this.air2 && want.x * this.wall.x + want.z * this.wall.z < -.3)) { // (a ledge within reach, and leaning into it, is climbed instead)
           const n = this.wall; this.grip = .35; this.vy = 8.6; this.vel.set(n.x * 8.5, 0, n.z * 8.5); this.face = Math.atan2(n.x, n.z); this.wallT = 0; this.air2 = true; this.go.x = 8.5; g.dust(this.root.position, 6); }
-        else if (!up) { this.vy = (st === 'slide' ? 9.6 : 8.6) * Math.sqrt(this.jumpBy || 1) * (this.jumpBy > 1 ? 1.12 : 1); this.y = .03; } else if (this.more > 0 && !this.air2) { this.more--; this.vy = 8.2; this.somer = .001; g.dust(this.root.position, 5); } else if (this.air2) { this.vy = 8.2; this.air2 = false; this.somer = .001; g.dust(this.root.position, 4); } else used = false;
+        else if (!up) { this.vy = st === 'slide' ? 9.6 : 8.6; this.y = .03; } else if (this.more > 0 && !this.air2) { this.more--; this.vy = 8.2; this.somer = .001; g.dust(this.root.position, 5); } else if (this.air2) { this.vy = 8.2; this.air2 = false; this.somer = .001; g.dust(this.root.position, 4); } else used = false;
         if (used) { if (moving && this.wallT !== 0) { const s = Math.max(4.6, Math.hypot(this.vel.x, this.vel.z)), w = Math.atan2(want.x, want.z); this.vel.x = Math.sin(w) * s; this.vel.z = Math.cos(w) * s; this.go.x = s; } // it pushes off the way it means to go
           this.state = 'move'; this.sqv = 5; g.sound('jump'); }
       }
@@ -243,7 +242,7 @@ export class Hero {
     }
     let goal = P.idle, turn = 0, flip = 0; if (this.somer) { this.somer += dt / (st === 'move' && this.y > .05 ? .52 : .2); if (this.somer >= 1 || this.state === 'roll' || this.state === 'climb') this.somer = 0; } const over = this.over2 = TAU * smooth(this.somer); /* head over heels, sword and all; a cut begun on the way round finishes it */ const was = this.y; this.fresh = this.prior !== this.state; this.prior = this.state; if (this.state !== 'move' && this.state !== 'guard') this.yaw.v *= Math.exp(-10 * dt);
     if (this.state === 'move' || this.state === 'guard') {
-      const gd = this.state === 'guard', speed = !moving ? 0 : gd ? 2 : (inp.sprint ? 9.6 : 4.9) * (this.speedBy || 1) * this.kit.gait * (1 - (this.load || 0) * .35), v = want.clone().normalize().multiplyScalar(speed * Math.min(1, want.length()));
+      const gd = this.state === 'guard', speed = !moving ? 0 : gd ? 2 : (inp.sprint ? 9.6 : 4.9) * this.kit.gait * (1 - (this.load || 0) * .35), v = want.clone().normalize().multiplyScalar(speed * Math.min(1, want.length()));
       if (gd) { const n = g.nearest(9); turn = angDiff(this.face, n ? Math.atan2(n.pos.x - this.pos.x, n.pos.z - this.pos.z) : inp.yaw); goal = P.guard; if (!inp.guard && this.t > .3) this.state = 'move'; }
       else { if (moving) turn = angDiff(this.face, Math.atan2(want.x, want.z)); goal = up ? P.air : moving ? inp.sprint ? P.sprint : P.run : g.fight && g.nearest(9) ? P.ready : this.rest(); }
       // the body turns on a spring and mostly goes where it faces, so a change of mind becomes a curve; a hard turn is paid for in speed
@@ -292,7 +291,7 @@ export class Hero {
     else if (this.state === 'kick') { this.vel.multiplyScalar(Math.exp(-7 * dt)); goal = P.kick; if (!this.landed && this.t > .15) { this.landed = true; g.boot(this); } if (this.t > .42) this.state = 'move'; }
     else if (this.state === 'slide') { const s = 12.5 * (1 - this.t * .75); this.vel.set(Math.sin(this.face) * s, 0, Math.cos(this.face) * s); goal = P.slide; if (rnd(1) < .5) g.dust(this.pos, 1); if (this.t > .65) this.state = 'move'; }
     else { this.vel.multiplyScalar(Math.exp(-6 * dt)); goal = this.state === 'clash' ? P.clash : this.state === 'hurt' ? this.flinch() : P.broke; if (this.state !== 'dead' && this.t > (this.state === 'broke' ? RULES.broken : this.state === 'hurt' && this.fl.k > 1 ? .5 : .34)) this.state = 'move'; if (this.state === 'dead' && this.t > 1.8) { this.reset(true); g.ui(); } }
-    steps(this, dt, inp, g); ways(this, dt, g); if (this.state !== 'climb' && this.state !== 'ride' && !(this.state === 'swing' && this.mv.hop && !(this.mv.keyed && this.t >= this.mv.hopEnd)) && (this.y > 0 || this.vy > 0)) { this.vy -= 25 * dt; if (this.state === 'swing' && this.mv.float && this.t > this.mv.cut.a) { this.vy = Math.max(this.vy, -this.mv.float); if (moving) { this.vel.x += want.x * 5; this.vel.z += want.z * 5; } if (this.y > .1) this.t = Math.min(this.t, Math.max(this.mv.cancel, this.mv.hopEnd ?? 0) + .01); } this.y = Math.max(0, this.y + this.vy * dt); }
+    this.soaring = false; this.kit.step?.(this, dt, inp, this.kitS ??= {}, g); ways(this, dt, g); if (this.state !== 'climb' && this.state !== 'ride' && !(this.state === 'swing' && this.mv.hop && !(this.mv.keyed && this.t >= this.mv.hopEnd)) && (this.y > 0 || this.vy > 0)) { this.vy -= 25 * dt; if (this.state === 'swing' && this.mv.float && this.t > this.mv.cut.a) { this.vy = Math.max(this.vy, -this.mv.float); if (moving) { this.vel.x += want.x * 5; this.vel.z += want.z * 5; } if (this.y > .1) this.t = Math.min(this.t, Math.max(this.mv.cancel, this.mv.hopEnd ?? 0) + .01); } this.y = Math.max(0, this.y + this.vy * dt); }
     if (this.y > 0) this.peak = Math.max(this.peak ?? -99, this.pos.y + this.y); // the further he falls on something, the harder it lands
     if (this.y === 0 && was > 0) { this.fallen = (this.peak ?? this.pos.y) - this.pos.y; this.peak = -99; this.sqv = clamp(this.vy * .45, -7, -2); this.sink = clamp(-this.vy * .036, 0, .4); g.touchdown(this, -this.vy); this.air2 = true; this.thrust = false; g.dust(this.pos, 4); if (this.state === 'swing' && this.mv.fall) { g.dust(this.pos, 5); g.thud(this.pos); } if (this.state === 'swing' && this.mv.dive) g.land(this, this.mv); this.vy = 0; }
     if (this.state !== 'move' || this.load || moving || up || (g.fight && g.nearest(9))) this.still = 0; else this.still += dt;
@@ -311,7 +310,7 @@ export class Hero {
     const f = footing(this.pos.x, this.pos.z, alt); this.mantle = damp(this.mantle, 0, 14, dt); this.deck = f > height(this.pos.x, this.pos.z) + .05;
     if (hop) this.pos.y = damp(this.pos.y, f, 12, dt); else if (this.y > 0) { if (alt < f) this.mantle += f - alt; this.pos.y = f; this.y = Math.max(alt - f, .001); if (alt < f && this.vault > 0) { this.vault = this.vy = this.y = 0; this.go.x = 1; this.vel.multiplyScalar(.3); this.air2 = true; this.sqv = -3; g.sound('pad'); } } else if (f < this.pos.y - .4) { this.y = this.pos.y - f; this.pos.y = f; this.vy = 0; } else this.pos.y = damp(this.pos.y, f, 22, dt);
     const near = this.state === 'move' && !inp.sprint && g.nearest(8); this.look = near ? clamp(angDiff(this.face, Math.atan2(near.pos.x - this.pos.x, near.pos.z - this.pos.z)), -1, 1) : 0;
-    this.draw(Math.max(dt, 1e-4), flip, turn, inp.sprint && moving, g); drawGear(this, dt); if (this.footfall) g.tread(this, inp.sprint);
+    this.draw(Math.max(dt, 1e-4), flip, turn, inp.sprint && moving, g); if (this.footfall) g.tread(this, inp.sprint);
     if (this.thump) { g.sound('set'); g.dust(this.tip, 2); } if (this.touch && Math.hypot(this.vel.x, this.vel.z) > .8) g.groove(this.tip);
   }
   /** Where something carried is held: over his head, in both hands. */
