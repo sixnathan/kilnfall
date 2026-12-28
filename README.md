@@ -28,7 +28,7 @@ Then open http://localhost:5173. There is no build step and nothing to install: 
 | Take another sword | E beside one that stands in the ground. His old one stays in its place |
 | Pick up, toss | E (a round-pot button on a phone, RB on a gamepad) takes the nearest pot or cut piece. E again tosses it up in front of you, to be cut out of the air; slash throws it. What is too heavy to lift has to be cut smaller |
 | Use | E beside a lever, a wheel or a bell-rope |
-| Back item | jump, and hold it in the air |
+| Ride | W and R with a weapon that was made for getting about (see Rides). Dodge gets off |
 | Camera | mouse, or arrow keys |
 | Wake the colossus | hit the hill in the west, or press T |
 | Sandbox | When the last golem falls, more get up out of the sand a few seconds later, and every third time it is a giant. G adds a golem, B adds a giant, H adds a husk or two, X clears them and keeps it quiet until you add another, P makes them stop or start fighting |
@@ -132,6 +132,31 @@ More than eighty kinds and one more, and no two weapons are alike. Every slash t
 
 The last fifteen have parts that move by themselves, and some of their moves take all of him over: somersaults, cartwheels, back flips.
 
+**Carrying them.** Every kind has its own walk, its own run and its own way of being carried: shouldered, dragged, twirled, held out in front, pushed along.
+
+**Every kind does one thing that no other does**, with plain slashes as well as R moves, and has its own colour of wake. A few: Rime's third cut freezes and the next one shatters; the Needle leaves stitches and pulls them tight at the fifth; the Anchor drags whoever it hooked along behind him; the Bell hammer makes them ring, and that hurts whoever stands near; the Lantern is left on the ground and they go to look at it; the Gate stays standing where he shut it; the Umbrella leaves a small cloud raining on them; bubbles float them off; the Mimic eats what lies about and is sick; the Clock hand saves up its blows and lands them all at once; the Squire's friend comes to help.
+
+### Rides
+
+W and R with one of these, and he gets on it and stays on until he is hit or dodges off, keeping the speed he had. Steer with WASD, Shift is faster, R is a burst that nothing can touch, a click is a trick, Space leaps or climbs, holding parry brakes or comes down. Whatever is in the way gets hit.
+
+| | |
+|---|---|
+| Surfboard | skims sand and water, faster downhill, flies off the crests |
+| Wheelbarrow | faster the longer it goes straight; a click tips out the stones |
+| Rocket maul | he sits on it and flies; a click drops coals |
+| Pogo | hold Space and every bounce goes higher; a click stamps |
+| Grapple | rope after rope; Space lets go at the top |
+| Propeller | hovers as long and as high as he likes |
+| Stilts | tall, fast, steps over things; a click stamps |
+| Broom | flies, quickest close to the ground; a click rolls it over |
+| Cartwheel | one burning wheel, and it drives straight up walls |
+| Mill sails | a whirlwind that draws them in; hold Space to lift |
+| Drill | under the ground, where nothing touches him; Space bursts out |
+| Kite | enormous slow leaps |
+| Umbrella | drifts on the wind; every Space is another puff |
+| Coffin | a sledge, and nothing is faster downhill |
+
 **The Seam.** There is only one, and most visits there is none: about one in fifteen it stands somewhere far off, under a thin white line that goes straight up, and very seldom something drops it. It is a winged greatsword nearly twice as long as his own, with a crack of night down the middle of the blade. While he uses it the world stands still. Each click takes him straight through whatever is in front of him (or the way you are moving), a different way every time, and leaves a bright line where he went; five at most. Nothing happens. When you stop, he straightens up and snaps the blade still, and all of it happens at once: a line runs across everything you see, the two halves of the world slide apart, every line opens to the horizon and up the sky, and nothing near one lives. R ends it another way, or stands by itself: twice round with the light held out, and the lines run out from him in every direction. Some seconds later the cracks mend and are gone. To try it, open the address with `#seam` at the end: it is then close to where you start.
 
 Every one that is found has been rolled: from two thirds to nearly twice the usual length, narrow or broad, in one of eleven metals (bone and glass are light, gilt and black iron heavy), sometimes with somebody else's magic in it, one or two R moves from another kind, a string that begins from the other side, and something tied to it. Size and metal make its weight, and the weight makes its tempo, its damage, how far it throws them and whether it goes through a guard. They cannot be cut. Captains and brutes always leave one behind, others now and then.
@@ -200,6 +225,7 @@ Run `./stamp.sh`. It gives all the game's files one version, so that a browser n
 - `src/lands/`: one file for each land. `src/regions.js` is what they are built with, `src/ways.js` updrafts, bouncing and ropes.
 - `src/beasts/`: the creatures. `src/moves/`: every weapon's own moves, drawn key by key; `src/keys.js` turns them into motion.
 - `src/rift.js`: the Seam, and the crack it leaves.
+- `src/gaits.js`: how he walks, runs and carries each weapon. `src/rides.js`: the rides. `src/knacks.js`: the one thing each weapon does.
 - `src/crumble.js`: whatever stands can come down. It lifts houses, rocks, posts and walls out of the melted scenery when the blade first meets them, and they grow back later.
 - `score` in `src/fx.js`: the music. `DAY` in `src/world.js`: the colours of the day. `tides` in `src/main.js`: when more golems come.
 - `LOSSES` and `Golem.lose` in `src/golem.js`: when golems lose parts, and which.

@@ -11,7 +11,7 @@ class Pool {
 const N = 160, LIFE = .15, MARKS = 260;
 export class FX {
   constructor(scene) {
-    this.shards = new Pool(scene, new T.TetrahedronGeometry(1), mat(0xffffff), 180, 20, true); this.puffs = new Pool(scene, new T.IcosahedronGeometry(1, 0), mat(0xffffff), 90, -.6, false); this.sparks = new Pool(scene, new T.OctahedronGeometry(1), new T.MeshBasicMaterial(), 90, 9, false);
+    this.hue = new T.Color(0xffb45e); /* the colour of the wake: every weapon has its own */ this.shards = new Pool(scene, new T.TetrahedronGeometry(1), mat(0xffffff), 180, 20, true); this.puffs = new Pool(scene, new T.IcosahedronGeometry(1, 0), mat(0xffffff), 90, -.6, false); this.sparks = new Pool(scene, new T.OctahedronGeometry(1), new T.MeshBasicMaterial(), 90, 9, false);
     this.feathers = new Pool(scene, new T.PlaneGeometry(.55, 1.7), mat(0xffffff, { side: T.DoubleSide }), 60, 2.6, false); this.flies = new Pool(scene, new T.OctahedronGeometry(1), new T.MeshBasicMaterial(), 40, -.12, false); this.pts = []; this.quiet = 9; this.stroke = 0; this.run = 0; const g = this.g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(N * 6), 3)); g.setAttribute('color', new T.BufferAttribute(new Float32Array(N * 8), 4));
     const ix = []; for (let i = 0; i < N - 1; i++) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } g.setIndex(ix);
     this.ribbon = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, side: T.DoubleSide, depthWrite: false })); this.ribbon.frustumCulled = false; scene.add(this.ribbon);
@@ -43,7 +43,7 @@ export class FX {
     const MK = this.mg.attributes.color; this.marks.forEach((m, i) => { m.t += dt; const a = .5 * (m.ink ?? 1) * clamp((m.d - m.t) / (m.d * .6)); for (let j = 0; j < 4; j++) MK.setXYZW(i * 4 + j, .16, .045, .05, a); }); MK.needsUpdate = true;
     const P = this.g.attributes.position, K = this.g.attributes.color, n = this.pts.length;
     this.pts.forEach((p, i) => { const k = 1 - p.age / LIFE, b = p.b.clone().lerp(p.t, 1 - .5 * k * p.in), a = k * k * p.in * (p.power > 1 ? .6 : .42);
-      P.setXYZ(i * 2, b.x, b.y, b.z); P.setXYZ(i * 2 + 1, p.t.x, p.t.y, p.t.z); K.setXYZW(i * 2, 1, .5, .22, 0); K.setXYZW(i * 2 + 1, 1, p.power > 1 ? .72 : .62, .32, a); });
+      P.setXYZ(i * 2, b.x, b.y, b.z); P.setXYZ(i * 2 + 1, p.t.x, p.t.y, p.t.z); const c = this.hue; K.setXYZW(i * 2, c.r, c.g, c.b, 0); K.setXYZW(i * 2 + 1, c.r, c.g, c.b, a); });
     const X = this.g.index; for (let i = 0; i < n - 1; i++) { const q = i * 2, on = this.pts[i].id === this.pts[i + 1].id; [q, q + 1, q + 2, q + 1, q + 3, q + 2].forEach((v, j) => X.setX(i * 6 + j, on ? v : q)); }
     P.needsUpdate = K.needsUpdate = X.needsUpdate = true; this.g.setDrawRange(0, Math.max(0, n - 1) * 6);
     for (const r of this.rings) { r.t += dt; const k = r.t / .38; r.m.visible = k < 1; if (k < 1) { const s = r.r * (1 - (1 - k) ** 3); r.m.scale.set(s, 1, s); r.m.material.opacity = .4 * (1 - k) ** 2; } }
