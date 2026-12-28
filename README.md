@@ -28,7 +28,7 @@ Then open http://localhost:5173. There is no build step and nothing to install: 
 | Take another sword | E beside one that stands in the ground. His old one stays in its place |
 | Pick up, toss | E (a round-pot button on a phone, RB on a gamepad) takes the nearest pot or cut piece. E again tosses it up in front of you, to be cut out of the air; slash throws it. What is too heavy to lift has to be cut smaller |
 | Use | E beside a lever, a wheel or a bell-rope |
-| Ride | W and R with a weapon that was made for getting about (see Rides). Dodge gets off |
+| Ride | W and R with a weapon that was made for getting about (see Rides). R again, Q or E gets off, or hold parry until he stops |
 | Camera | mouse, or arrow keys |
 | Wake the colossus | hit the hill in the west, or press T |
 | Sandbox | When the last golem falls, more get up out of the sand a few seconds later, and every third time it is a giant. G adds a golem, B adds a giant, H adds a husk or two, X clears them and keeps it quiet until you add another, P makes them stop or start fighting |
@@ -138,7 +138,7 @@ The last fifteen have parts that move by themselves, and some of their moves tak
 
 ### Rides
 
-W and R with one of these, and he gets on it and stays on until he is hit or dodges off, keeping the speed he had. Steer with WASD, Shift is faster, R is a burst that nothing can touch, a click is a trick, Space leaps or climbs, holding parry brakes or comes down. Whatever is in the way gets hit.
+W and R with one of these, and he gets on it and stays on until he is hit or gets off. R again gets off, and so do Q and E; he keeps the speed he had. Holding parry (F or right click) brakes or comes down, and once he has stopped on the ground he steps off. Steer with WASD, Shift is faster, C is a burst that nothing can touch, a click is a trick, Space leaps or climbs. Whatever is in the way gets hit.
 
 | | |
 |---|---|

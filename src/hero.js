@@ -215,6 +215,7 @@ export class Hero {
   update(dt, inp, g) {
     if (this.riding && this.state !== 'ride') { const r = this.riding; this.riding = null; r.end?.(this); } // knocked off it
     this.clock += dt; for (const k of ['inv', 'stepT', 'counter', 'flick', 'wallT', 'hurtT', 'feintT', 'grip', 'reachT', 'vault', 'strain', 'fling', 'lift', 'stab', 'rip', 'show']) this[k] -= dt; if (this.state !== 'climb') this.mount = false; this.wish = null; this.braced = !!inp.guard; for (const k of ['t', 'lastParry', 'calm']) this[k] += dt;
+    if (inp.heavy && ((inp.swap && this.state === 'ride') || this.clock - (this.rodeAt ?? -9) < .3)) inp = { ...inp, heavy: null, swap: null }; /* a second press meant for the ride he has just left, or got on */ if (inp.grab && this.riding?.own) this.riding.key(this, 'grab', null, g);
     const st = this.state, m = this.mv, up = this.y > .02, want = V(inp.x, 0, inp.z), moving = want.length() > .15;
     if (this.calm > RULES.postureWait && (st === 'guard' || (st === 'move' && !inp.sprint))) this.post = Math.max(0, this.post - dt * RULES.postureRate * (st === 'guard' ? RULES.guardRate : 1) * RULES.byHealth[clamp(Math.ceil(this.hp / this.max * 4) - 1, 0, 3)]);
     if (this.calm > 5 && this.hp > 0 && this.hp < this.max && (this.calm - 5) % 1.2 < dt) { this.hp++; g.ui(); }

@@ -2,9 +2,10 @@ import * as T from 'three';
 import { V, clamp, lerp, damp, smooth, angDiff, rnd, mat } from './util.js';
 import { footing, waters, POND } from './land.js';
 
-/* RIDING. R while pushing ahead, with anything that was made for getting about, and he gets on it, and stays on it until something stops him: a blow, or himself (dodge).
+/* RIDING. R while pushing ahead, with anything that was made for getting about, and he gets on it, and stays on it until something stops him: a blow, or himself.
+   Getting off is never hard: R again, or dodge, or grab, or hold the guard until he has come to a stop on the ground.
    Every one has laws of its own. While he is on:   push to steer    jump: leap, climb, or flap    guard: brake, or come down    slash: a trick, all round him
-                                                   R: a burst of speed, during which nothing touches him    dodge: off, and he keeps the speed he had
+                                                   kick: a burst of speed, during which nothing touches him    R, dodge, grab: off, and he keeps the speed he had
    A ride: top speed, turn (radians a second), acc; pose(r) his body [turn, back, tip, rise, sink, twist, look, nod, tilt, fore, curl]; hold how the weapon lies (at: from the ground
    between his feet); feet(s, r) for the left (s = 1) and the right; gear for the weapon's moving parts; dmg, w, cut: what he does to whatever is in the way. */
 const TAU = Math.PI * 2, DEG = 180 / Math.PI, sea = (x, z) => { let y = -99; if (Math.hypot(x - POND.x, z - POND.z) < POND.r - .6) y = POND.water; for (const w of waters) if (w.top > y && Math.hypot(x - w.x, z - w.z) < w.r) y = w.top; return y; };
@@ -100,12 +101,12 @@ export function mount(h, g) {
   r.hop = v => { r.vs = Math.max(r.vs, v); r.air = true; }; r.ask = ask(h, r); r.step = step; r.key = key; r.end = end; if (r.high) { r.alt += r.high * .2; r.rise = .2; }
   h.boost = 1; h.sqv = 6; g.sound('leap'); g.sound('great'); g.dust(h.pos, 8); if (S.start) S.start(r, h, g); else if (!S.fly && !r.air) r.hop(4.5); return r;
 }
-function end(h) { h.root.rotation.set(0, h.face, 0); if (this.wheel) this.wheel.rotation.z = 0; if (this.S.under) { h.y = Math.max(h.y, .05); h.vy = Math.max(h.vy, 6); } h.grip = .5; h.spun = false; h.inv = Math.max(h.inv, .2); }
+function end(h) { h.rodeAt = h.clock; h.root.rotation.set(0, h.face, 0); if (this.wheel) this.wheel.rotation.z = 0; if (this.S.under) { h.y = Math.max(h.y, .05); h.vy = Math.max(h.vy, 6); } h.grip = .5; h.spun = false; h.inv = Math.max(h.inv, .2); }
 function key(h, k, pick, g) {
-  const r = this, S = r.S; if (k === 'dodge') { h.unhitch(false); h.vy = Math.max(h.vy, 4); h.air2 = true; g.sound('roll'); h.sqv = 5; g.dust(h.pos, 5); return true; }
+  const r = this, S = r.S, R = k === 'slash' && pick !== 'string'; if (R && r.t < .25) return true; /* the same press that got him on */ if (k === 'dodge' || k === 'grab' || R) { h.unhitch(false); h.vy = Math.max(h.vy, 4); h.air2 = true; g.sound('roll'); h.sqv = 5; g.dust(h.pos, 5); return true; }
   if (k === 'jump') { if (S.own) r.let = true; else if (S.jump) S.jump(r, h, g); else if (!S.fly && (!r.air || (r.twice = r.twice ?? S.twice ?? 0) > 0)) { if (r.air && !S.grav) return true; if (r.air) r.twice--; r.vs = Math.max(r.vs * .4, 0) + S.leap; r.air = true; h.sqv = 5; g.sound('jump'); g.sound(S.gust || S.grav < 9 ? 'gust' : 'leap'); g.dust(h.pos, 6); } return true; }
-  if (k !== 'slash' || r.cool > 0) return true;
-  if (pick !== 'string') { r.rush = 1; r.cool = 1.5; h.inv = Math.max(h.inv, .9); h.sqv = -5; g.sound('boom'); g.sound('gust'); g.punch(5); g.ringAt(h.pos, 3); g.dust(h.pos, 12); if (S.fly) r.vs += 2; return true; } // everything it has
+  if ((k !== 'slash' && k !== 'kick') || r.cool > 0) return true;
+  if (k === 'kick') { r.rush = 1; r.cool = 1.5; h.inv = Math.max(h.inv, .9); h.sqv = -5; g.sound('boom'); g.sound('gust'); g.punch(5); g.ringAt(h.pos, 3); g.dust(h.pos, 12); if (S.fly) r.vs += 2; return true; } // everything it has
   r.cool = .5; if (S.trick) { S.trick(r, h, g); return true; } r.sw = { t: 0, d: (r.way = -(r.way || -1)), ask: ask(h, r), M: blow(h, S, 1.5), last: null, R: (S.wide || 1.4) + h.len * .75 }; r.sw.M.sends = 'out'; g.sound('great'); return true;
 }
 function step(h, dt, inp, g) {
@@ -114,7 +115,7 @@ function step(h, dt, inp, g) {
   const f = V(Math.sin(r.a), 0, Math.cos(r.a));
   if (S.own === 'swing') swing(r, h, dt, inp, g); else {
     S.tick?.(r, h, dt, inp, g);
-    const top = ((on ? S.top * (inp.sprint ? 1.22 : 1) * lerp(.6, 1, push) : S.cruise ?? S.top * .6) + r.more * (on ? 1 : .4)) * (1 - clamp(r.grade || 0, -.5, .35) * (S.slope || 0)) * (r.rush > 0 ? 1.7 : 1) * (brake ? .12 : 1); r.v = damp(r.v, Math.max(0, top), r.rush > 0 ? 9 : brake ? 3 : top < r.v ? .8 : S.acc, dt); r.v = Math.min(r.v, 34);
+    const top = ((on ? S.top * (inp.sprint ? 1.22 : 1) * lerp(.6, 1, push) : S.cruise ?? S.top * .6) + r.more * (on ? 1 : .4)) * (1 - clamp(r.grade || 0, -.5, .35) * (S.slope || 0)) * (r.rush > 0 ? 1.7 : 1) * (brake || (inp.guard && r.alt - h.pos.y < (S.hover || 0) + 1.5) ? .12 : 1); r.v = damp(r.v, Math.max(0, top), r.rush > 0 ? 9 : inp.guard ? 3 : top < r.v ? .8 : S.acc, dt); r.v = Math.min(r.v, 34);
     // walls: some it climbs; into others he runs, and comes off them the way a ball would
     const n = h.wallT > .14 && r.solid ? h.wall : null, head = n ? -(f.x * n.x + f.z * n.z) : 0; r.bump = (r.bump || 0) - dt; r.scale = damp(r.scale || 0, 0, 9, dt);
     if (n && S.climbs && head > .25 && n.top < 90 && n.top > r.alt - .2) { r.alt += Math.max(7, r.v * .75) * dt; r.vs = 6; r.air = true; r.scale = 1; r.v = Math.max(r.v, 8); } else if (n && head > .55 && r.v > 7 && r.bump < 0) { r.bump = .35; const q = 2 * (f.x * n.x + f.z * n.z); r.a = Math.atan2(f.x - q * n.x, f.z - q * n.z); r.v *= .6; r.run = 0; g.sound('boom'); g.quake(.25); g.dust(h.pos, 9); h.sqv = -5; } else if (n && head > 0) r.v *= Math.exp(-head * 4 * dt);
@@ -131,6 +132,8 @@ function step(h, dt, inp, g) {
     }
     h.vel.set(f.x * r.v, 0, f.z * r.v); if (!h.riding) return true; h.place(h.pos.x, r.alt, h.pos.z);
   }
+  // brought to a stop with the guard held, he steps off
+  { const gy = Math.max(footing(h.pos.x, h.pos.z, r.alt - r.high * .75), S.floats || S.fly || S.own ? sea(h.pos.x, h.pos.z) : -99) + r.high, low = r.alt - gy < (S.fly ? S.hover + .35 : S.own ? .6 : S.soft || S === RIDES.pogo ? .5 : .12); r.halt = inp.guard && low && r.t > .5 ? (r.halt || 0) + dt : S.soft || S === RIDES.pogo || S.own ? r.halt || 0 : 0; if (!inp.guard) r.halt = 0; if (r.halt > (S.soft || S === RIDES.pogo || S.own ? .03 : .12) && (r.v < 3.5 || r.halt > 1)) { h.unhitch(false); g.sound('pad'); return true; } }
   if (S.barrel) r.barrel = r.sw ? TAU * r.sw.d * smooth(clamp(r.sw.t / .42)) : 0; else if (!S.always) r.spin = r.sw ? TAU * r.sw.d * smooth(clamp(r.sw.t / .42)) : 0;
   h.gone = V(h.vel.x, 0, h.vel.z); if (h.gone.length() > 15) h.gone.setLength(15); r.body = S.pose(r); r.odd = !r.odd;
   // whatever is in the way
@@ -146,8 +149,9 @@ function step(h, dt, inp, g) {
 /** A rope, a point to hang it from, and his own weight. */
 function swing(r, h, dt, inp, g) {
   const p = V(h.pos.x, r.alt, h.pos.z), f = V(Math.sin(r.a), 0, Math.cos(r.a)), gy = footing(p.x, p.z, r.alt); r.fv ??= V(f.x * Math.max(9, r.v), 7, f.z * Math.max(9, r.v)); r.free = (r.free ?? .28) - dt; const v = r.fv;
-  v.y -= 21 * dt; { const flat = Math.hypot(v.x, v.z), way = Math.atan2(v.x, v.z), to = way + clamp(angDiff(way, r.a), -1, 1) * (1 - Math.exp(-3.2 * dt)), sp = damp(flat, inp.guard ? 3 : r.rush > 0 ? 27 : Math.max(11, Math.min(flat, r.S.top)), r.rush > 0 ? 5 : 1.4, dt); v.x = Math.sin(to) * sp; v.z = Math.cos(to) * sp; }
-  if (!r.rope && r.free < 0 && (v.y < 1.5 || r.alt - gy < 2)) { const s = g.sightline?.(20), real = s && s.at.y > r.alt + 4; r.rope = real ? s.at.clone() : p.clone().addScaledVector(f, 7.5).add(V(0, clamp(11 - (r.alt - gy) * .32, 1, 11), 0)); r.len = Math.min(r.rope.distanceTo(p.clone().setY(p.y + 1.9)), 12); r.hung = 0; r.let = false; g.sound('whip'); g.sound('clink'); g.spark(r.rope); }
+  v.y -= 21 * dt; { const flat = Math.hypot(v.x, v.z), way = Math.atan2(v.x, v.z), to = way + clamp(angDiff(way, r.a), -1, 1) * (1 - Math.exp(-3.2 * dt)), sp = damp(flat, inp.guard ? 3 : r.rush > 0 ? 27 : Math.max(11, Math.min(flat, r.S.top)), r.rush > 0 ? 5 : inp.guard ? 3 : 1.4, dt); v.x = Math.sin(to) * sp; v.z = Math.cos(to) * sp; }
+  if (inp.guard && r.rope) { r.rope = null; r.free = .2; } /* the guard lets go of the rope, and he comes down */
+  if (!r.rope && !inp.guard && r.free < 0 && (v.y < 1.5 || r.alt - gy < 2)) { const s = g.sightline?.(20), real = s && s.at.y > r.alt + 4; r.rope = real ? s.at.clone() : p.clone().addScaledVector(f, 7.5).add(V(0, clamp(11 - (r.alt - gy) * .32, 1, 11), 0)); r.len = Math.min(r.rope.distanceTo(p.clone().setY(p.y + 1.9)), 12); r.hung = 0; r.let = false; g.sound('whip'); g.sound('clink'); g.spark(r.rope); }
   p.addScaledVector(v, dt); if (r.rope) { r.hung += dt; const q = p.clone().setY(p.y + 1.9), d = q.sub(r.rope), l = d.length(); r.len = Math.max(4, r.len - dt * 1.6); if (l > r.len) { d.divideScalar(l); const out = v.dot(d), sp = v.length(); if (out > 0) { v.addScaledVector(d, -out); if (v.length() > 1) v.setLength(Math.min(26, sp)); } p.addScaledVector(d, r.len - l); } const past = (p.x - r.rope.x) * f.x + (p.z - r.rope.z) * f.z; if (r.let || past > r.len * .62 || r.hung > 2.2) { if (r.let) { v.y = Math.max(v.y, 4) + 6; g.sound('jump'); } else v.y = Math.max(v.y, 5); r.rope = null; r.free = .34; r.let = false; } } else r.let = false;
   if (h.wallT > .14 && h.wall) { const n = h.wall, k = v.x * n.x + v.z * n.z; if (k < 0) { v.x -= 1.4 * k * n.x; v.z -= 1.4 * k * n.z; v.y = Math.max(v.y, 6); r.a = Math.atan2(v.x, v.z); r.rope = null; r.free = .2; } }
   const low = Math.max(footing(p.x, p.z, p.y), sea(p.x, p.z)) + .25; if (p.y < low) { p.y = low; if (v.y < 0) v.y = 2; if (Math.random() < dt * 30) g.dust(h.pos, 1); } r.alt = p.y; r.vs = v.y; r.v = Math.hypot(v.x, v.z); r.pitch = damp(r.pitch || 0, r.rope ? clamp(-v.y * .05, -.6, .5) : .2, 6, dt);
